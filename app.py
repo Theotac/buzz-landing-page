@@ -8,6 +8,7 @@ Run:  python3 -m streamlit run app.py
 """
 
 import html
+import time
 
 import streamlit as st
 
@@ -39,6 +40,7 @@ NODE_Y = [688 - i * 96 for i in range(7)]  # one node per stop, bottom to top
 # Cards alternate right/left of the trail, starting on the right.
 STOPS = [(TRAIL_X + 44 + STOP_W // 2 if i % 2 == 0 else TRAIL_X - 44 - STOP_W // 2, y) for i, y in enumerate(NODE_Y)]
 
+FLY_S = 0.9  # seconds the rocket takes to fly between stops on the overview
 CHIP_H = 44
 RR_W, RR_H = 40, 24  # the small rocket on the exercise screen's connector
 CHIP_W = 172
@@ -88,6 +90,7 @@ ss.setdefault("step", 0)
 ss.setdefault("reached", 0)
 ss.setdefault("visited", set())
 ss.setdefault("passed", set())  # steps the student continued past
+ss.setdefault("fly_from", None)  # set for one run while the rocket flies between stops
 ss.setdefault("view", "map")  # "map" (overview) or "card" (one exercise)
 for k, v in DEFAULTS.items():
     ss[k] = ss[k] if k in ss else v
@@ -104,9 +107,13 @@ def go(delta: int) -> None:
 def jump(i: int) -> None:
     if ss.view == "card":
         ss.visited.add(ss.step)
+    # On the overview, clicking another stop first flies the rocket there, then opens it.
+    if ss.view == "map" and i != ss.step:
+        ss.fly_from = ss.step
+    else:
+        ss.view = "card"
     ss.step = i
     ss.reached = max(ss.reached, i)
-    ss.view = "card"
 
 
 def to_map() -> None:
@@ -298,6 +305,13 @@ st.html(f"""
 .stop.fresh .t {{ color:#7A8091; }}
 .rocket {{ position:absolute; width:32px; height:53px; transform:translate(-50%,-56%); background-size:100% 100%;
   animation: hover 2.6s ease-in-out infinite; z-index:2; pointer-events:none; }}
+.rocket.flying {{ animation: fly {FLY_S}s cubic-bezier(.55,0,.25,1) both; }}
+@keyframes fly {{
+  0%   {{ transform:translate(-50%,-56%) translateY(var(--dy)) scale(1); }}
+  15%  {{ transform:translate(-50%,-56%) translateY(calc(var(--dy) + 4px)) scale(.96); }}
+  85%  {{ transform:translate(-50%,-56%) translateY(-3px) scale(1.04); }}
+  100% {{ transform:translate(-50%,-56%) translateY(0) scale(1); }}
+}}
 @keyframes hover {{ 0%,100% {{ transform:translate(-50%,-56%); }} 50% {{ transform:translate(-50%,calc(-56% - 5px)); }} }}
 .star {{ position:absolute; color:{MINT}; font-size:14px; transform:translate(-50%,-50%); }}
 .goal {{ position:absolute; transform:translate(-50%,-50%); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:{MINT_DARK}; font-weight:600; }}
@@ -511,6 +525,9 @@ ROCKET_RIGHT = (ROCKET_SVG.replace("viewBox='0 0 60 100'>", "viewBox='0 0 100 60
 def map_html() -> str:
     """The start page: hero on the left, the launch path on the right."""
     here_y = NODE_Y[ss.step]
+    fly_cls, fly_var = "", ""
+    if ss.fly_from is not None:
+        fly_cls, fly_var = " flying", f"--dy:{NODE_Y[ss.fly_from] - here_y}px;"
     dash = "stroke-width='3' stroke-dasharray='9 9' stroke-linecap='round'"
     nodes = ""
     for i, y in enumerate(NODE_Y):
@@ -554,7 +571,7 @@ def map_html() -> str:
             f'<div class="meta"><b>{done}</b> of {len(STEPS)} missions done'
             f'<div class="meter"><i style="width:{pct}%"></i></div></div></div>'
             f'{stops}'
-            f'<div class="rocket" style="left:{TRAIL_X}px;top:{here_y}px;'
+            f'<div class="rocket{fly_cls}" style="left:{TRAIL_X}px;top:{here_y}px;{fly_var}'
             f'background-image:url(&quot;{svg_uri(ROCKET_SVG)}&quot;)"></div>'
             f'</div>')
 
@@ -577,6 +594,12 @@ if ss.view == "map":
         st.html(map_html())
         for i, s_ in enumerate(STEPS):
             st.button(s_["name"], key=f"stop{i}", on_click=jump, args=(i,))
+    if ss.fly_from is not None:
+        # Let the flight play out on screen, then zoom into the exercise.
+        ss.fly_from = None
+        time.sleep(FLY_S + 0.25)
+        ss.view = "card"
+        st.rerun()
     st.stop()
 
 _, left, right = st.columns([1.3, 4.4, 1.3], gap="medium")
