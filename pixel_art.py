@@ -127,3 +127,27 @@ GUY = ["....kkkk....",
        "..kwwkkwwk..",
        "..kkk..kkk.."]
 SPRITES["guy"] = GUY
+
+
+def _poses():
+    """Three 16x16 poses of the astronaut: standing, waving, and looking through a telescope."""
+    stand = [list(".." + r + "..") for r in GUY] + [list("." * 16) for _ in range(2)]
+    wave = [r[:] for r in stand]
+    for y in (10, 11):                   # right arm leaves his side...
+        wave[y][12] = wave[y][13] = "."
+    wave[10][11] = "k"
+    wave[11][11] = "k"
+    for y in range(3, 11):               # ...and goes up in the air
+        wave[y][13], wave[y][14], wave[y][15] = "k", "w", "k"
+    wave[2][13] = wave[2][14] = wave[2][15] = "k"
+    wave[10][12], wave[10][13] = "w", "w"
+    wave[11][12] = wave[11][13] = wave[11][14] = wave[11][15] = "k"
+    scope = [r[:] for r in stand]       # a telescope from his visor, pointing up and right
+    for y, x, c in [(5, 12, "k"), (5, 13, "k"), (4, 12, "k"), (4, 13, "G"), (4, 14, "k"), (3, 13, "k"),
+                    (3, 14, "G"), (3, 15, "k"), (2, 14, "k"), (2, 15, "g"), (1, 15, "k"), (6, 12, "k")]:
+        scope[y][x] = c
+    return {"guy16": stand, "wave16": wave, "scope16": scope}
+
+
+for _n, _g in _poses().items():
+    SPRITES[_n] = ["".join(r) for r in _g]
