@@ -453,7 +453,14 @@ CHAT = {
 
 def chat_log(i: int) -> list:
     if i not in ss.log:
-        ss.log[i] = [("bot", CHAT[i][0]["ask"]())]
+        intro = []
+        if i == 0:                       # Buzz says hi and explains the deal before the first question
+            intro = [("bot", "yo! I'm Buzz 👋 I'll help you launch your own landing page in 7 missions"),
+                     ("bot", "here's how it works: every mission I text you a question, you text me back, "
+                             "and your page builds itself on the left"),
+                     ("bot", "finish all 7 and it's live 🚀 ready?")]
+        ss.log[i] = intro + [("bot", CHAT[i][0]["ask"]())]
+        ss.fresh = (i, 0)                # play them in one by one, with typing dots
     return ss.log[i]
 
 
@@ -1460,7 +1467,8 @@ STEPS_XY = [(462, 8), (480, -6), (498, -20), (516, -34)]          # 3D stair tre
 STEP_W, DEP = 18, (8, -6)                                          # tread width, depth offset (towards top right)
 PAD = (534, 600, -48)                                              # launch pad block: from x, to x, top
 RK_S = 60                       # pixel rocket sprite box (20x20 pixels of 3px); body is 45px tall
-RK_X, RK_Y = 582, -51           # where the rocket stands (its base), upright on the pad
+RK_X, RK_Y = 582, -67           # where the rocket stands (its base), up on its launch stand above the pad
+STAND_Y = -51                   # the pad's top surface
 FLY = [(0, 0), (0, -70), (100, -170), (300, -250)]   # flight: straight up off the pad, then away north-east
 
 
@@ -1517,7 +1525,7 @@ def _hero_css() -> str:
         lands.append((x, t + .55))
         return t + .78
 
-    hangs, sits, lad_ev, rope_ev, fish_ev, moon_land, backs, backl, backr, sil_ev = [], [], [], [], [], [], [], [], [], []
+    hangs, sits, lad_ev, rope_ev, fish_ev, moon_land, backs, backl, backr, sil_ev, lies = [], [], [], [], [], [], [], [], [], [], []
 
     def ladder_trip(t):
         """From the 't' down a long ladder, then down a string onto a little pixel moon, where he sits and fishes
@@ -1566,16 +1574,23 @@ def _hero_css() -> str:
         t += .5
         t_sit = t
         sil_ev.append((t_sit, None))
-        for k_ in range(3):                                      # sits, fishing, a slow sway
-            at(t + 1.1, sx, sy, S_, S_, rot=3, ease="ease-in-out")
-            at(t + 2.2, sx, sy, S_, S_, rot=-2, ease="ease-in-out")
+        px_ = 3 * S_                                             # one sprite pixel, on screen
+        ax, ay = sx + 7 * px_, sy + 5 * px_                       # so his seat, not his feet, is on the moon
+        at(t + .01, ax, ay, S_, S_)
+        for k_ in range(3):                                      # sits in profile, fishing, a slow sway
+            at(t + 1.1, ax, ay, S_, S_, rot=2, ease="ease-in-out")
+            at(t + 2.2, ax, ay, S_, S_, rot=-1.5, ease="ease-in-out")
             t += 2.2
         fish_ev.append((t_sit + .8, t - .3))
-        at(t + .9, sx - 3, sy + 2, S_, S_, rot=-34, ease="ease-in-out")   # then lies back against the curve
-        at(t + 5.4, sx - 3, sy + 2, S_, S_, rot=-34)
-        at(t + 6.3, sx, sy, S_, S_)
-        t += 6.3
-        sits.append((t_sit, t + .1))
+        sits.append((t_sit, t))
+        lies.append((t, t + 5.8))                               # then lies back in the curve, one knee up
+        lx, ly = sx + 3 * px_, sy + 7 * px_
+        at(t + .01, lx, ly, S_, S_, rot=-8)
+        at(t + 5.8, lx, ly, S_, S_, rot=-8)
+        t += 5.8
+        sits.append((t, t + .5))
+        at(t + .5, ax, ay, S_, S_)
+        t += .5
         sil_ev[-1] = (t_sit, t + .1)
         # a big jump back up to the foot of the ladder
         at(t + .15, sx, sy, .62, .5)
@@ -1659,12 +1674,12 @@ def _hero_css() -> str:
         fr.append("100%{opacity:0}")
         return f"@keyframes {name}{{" + "".join(fr) + "}"
     still, prev = [], 0
-    for a_, b_ in sorted(waves + hangs + sits + backs + backl + backr):
+    for a_, b_ in sorted(waves + hangs + sits + backs + backl + backr + lies):
         still.append((prev, a_ - .01))
         prev = b_ + .01
     still.append((prev, HOP_T))
     poses = (show("p0", still) + show("p1", waves) + show("p2", sits) + show("p3", backs) + show("p4", backl)
-             + show("p5", backr))
+             + show("p5", backr) + show("p6", lies))
     # on the moon he goes dark, a silhouette like the DreamWorks kid
     sil = ["0%{filter:none}"]
     for a_, b_ in sil_ev:
@@ -1833,6 +1848,7 @@ def _hero_css() -> str:
             f".hero .hb .p3{{animation:p3 {HOP_T}s linear infinite}}"
             f".hero .hb .p4{{animation:p4 {HOP_T}s linear infinite}}"
             f".hero .hb .p5{{animation:p5 {HOP_T}s linear infinite}}"
+            f".hero .hb .p6{{animation:p6 {HOP_T}s linear infinite}}"
             ".hero .blk{position:absolute;background-size:100% 100%;image-rendering:pixelated;z-index:4;"
             "pointer-events:none;transform-origin:50% 100%;opacity:0}"
             f".hero .hr{{position:absolute;left:{RK_X - RK_S / 2:.0f}px;top:{RK_Y - RK_S + 15}px;width:{RK_S}px;height:{RK_S}px;"
@@ -1921,8 +1937,10 @@ def fish_html() -> str:
     """His fishing rod, DreamWorks-style: up and over the back of the moon, the line hanging down outside it."""
     import math
     sx, sy = SEAT
-    hx_, hy_ = sx - 8, sy - 16                         # his hands
-    tx, ty = MOON_L - 4, MOON_TOP + 18                  # rod tip, just past the moon's back
+    px_ = 3 * .56
+    ax, ay = sx + 7 * px_, sy + 5 * px_
+    hx_, hy_ = ax + 1.5 * px_, ay - 10 * px_           # his forward mitten
+    tx, ty = TIP[0] + 26, hy_ - 34                      # rod tip, out past the lower horn
     ln = math.hypot(tx - hx_, ty - hy_)
     ang = math.degrees(math.atan2(ty - hy_, tx - hx_))
     drop = sy + 70 - ty
@@ -1963,8 +1981,17 @@ def ladder_html() -> str:
 
 
 def stairs_html() -> str:
-    return "".join(f'<i class="blk blk{i}" style="left:{l}px;top:{t}px;width:{w}px;height:{h}px;'
-                   f'background-image:url(&quot;{u}&quot;)"></i>' for i, (l, t, w, h, u) in enumerate(BLOCKS))
+    n = len(BLOCKS) - 1
+    out = ""
+    for i, (l, t, w, h, u) in enumerate(BLOCKS):
+        stand = ""
+        if i == n:                       # the launch stand sits on the pad and rises and sinks with it
+            sw = sh = 14 * 3                 # sprite_uri pads it to a square; the stand is its rows 4-9
+            stand = (f'<img src="{sprite_uri("stand")}" alt="" style="position:absolute;left:{RK_X - l - sw / 2:.0f}px;'
+                     f'top:{STAND_Y - t - 30 + 1}px;width:{sw}px;height:{sh}px;image-rendering:pixelated">')
+        out += (f'<i class="blk blk{i}" style="left:{l}px;top:{t}px;width:{w}px;height:{h}px;'
+                f'background-image:url(&quot;{u}&quot;)">{stand}</i>')
+    return out
 
 
 STARS_CSS = (
@@ -2113,7 +2140,7 @@ def map_html() -> str:
             f'<div class="hero">'
             f'<h1>{stairs_html()}'
             f'<div class="hb"><img class="p0" src="{sprite_uri("guy20")}" alt=""><img class="p1" src="{sprite_uri("salute20")}" alt="">'
-            f'<img class="p2" src="{sprite_uri("sit20")}" alt=""><img class="p3" src="{sprite_uri("back20")}" alt="">'
+            f'<img class="p2" src="{sprite_uri("sitlong")}" alt=""><img class="p6" src="{sprite_uri("lielong")}" alt=""><img class="p3" src="{sprite_uri("back20")}" alt="">'
             f'<img class="p4" src="{sprite_uri("backl20")}" alt=""><img class="p5" src="{sprite_uri("backr20")}" alt=""></div>'
             f'{ladder_html()}'
             f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>'

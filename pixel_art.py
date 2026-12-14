@@ -378,3 +378,102 @@ SPRITES.update(_backs())
 PALETTE.update({"m": "#F3F6FF", "M": "#CBD8F2", "c": "#B9C8E8"})
 MOON_TIP = max(((y, x) for y in range(18, 36) for x in range(36) if SPRITES["moon"][y][x] != "."), key=lambda p_: p_[1])
 MOON_TIP = (MOON_TIP[1], MOON_TIP[0])
+
+
+def _paint(cells):
+    """cells: {(y, x): colour}; adds a navy outline around them on a 24x24 grid."""
+    g = [["."] * 24 for _ in range(24)]
+    for (y, x), c in cells.items():
+        g[y][x] = c
+    out = [r[:] for r in g]
+    for (y, x) in cells:
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            yy, xx = y + dy, x + dx
+            if 0 <= yy < 24 and 0 <= xx < 24 and g[yy][xx] == ".":
+                out[yy][xx] = "k"
+    return ["".join(r) for r in out]
+
+
+def _rect(cells, y0, y1, x0, x1, c):
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            cells[(y, x)] = c
+
+
+def _sit_long():
+    """Sitting in profile, facing right like the DreamWorks kid: a long body, legs stretched out along the
+    moon with the knees bent, hands forward on the rod."""
+    c = {}
+    _rect(c, 3, 10, 2, 9, "w")                       # helmet
+    for y, x in ((3, 2), (3, 9), (10, 2), (10, 9)):
+        c.pop((y, x))
+    _rect(c, 5, 8, 6, 9, "g"); c[(5, 9)] = "G"; c[(8, 6)] = "G"   # visor, looking right
+    _rect(c, 11, 16, 3, 8, "w")                       # long torso
+    _rect(c, 11, 15, 1, 2, "E")                       # life-support pack
+    c[(13, 5)] = "g"; c[(13, 6)] = "g"                # chest panel
+    _rect(c, 15, 17, 8, 16, "w")                      # thighs, out along the moon
+    _rect(c, 17, 21, 15, 17, "w")                     # shins hanging down
+    _rect(c, 21, 22, 15, 19, "E")                     # boots
+    _rect(c, 12, 13, 8, 12, "w")                      # short arm, forward
+    _rect(c, 11, 13, 13, 14, "w")                     # mitten on the rod
+    return _paint(c)
+
+
+def _lie_long():
+    """Lying back in the curve, hands behind the helmet, one knee up."""
+    c = {}
+    _rect(c, 9, 15, 1, 7, "w")                        # helmet, tipped back
+    for y, x in ((9, 1), (9, 7), (15, 1), (15, 7)):
+        c.pop((y, x))
+    _rect(c, 10, 12, 5, 7, "g")
+    _rect(c, 13, 16, 8, 14, "w")                      # body, long and flat
+    c[(14, 10)] = "g"; c[(14, 11)] = "g"
+    _rect(c, 7, 8, 2, 5, "w")                         # elbow behind the head
+    _rect(c, 15, 16, 15, 18, "w")                     # one leg out...
+    _rect(c, 16, 17, 19, 21, "E")
+    _rect(c, 11, 14, 15, 16, "w")                     # ...the other knee up
+    _rect(c, 9, 11, 17, 18, "w")
+    _rect(c, 12, 14, 19, 20, "w")
+    _rect(c, 15, 15, 19, 21, "E")
+    return _paint(c)
+
+
+def _hang_short():
+    """Hanging by both hands, back to us, short arms."""
+    c = {}
+    _rect(c, 9, 16, 7, 16, "w")                       # helmet seen from behind
+    for y, x in ((9, 7), (9, 16), (16, 7), (16, 16)):
+        c.pop((y, x))
+    _rect(c, 17, 20, 8, 15, "w")                      # body
+    _rect(c, 17, 19, 9, 14, "E"); _rect(c, 18, 18, 10, 13, "g")   # pack
+    _rect(c, 21, 22, 8, 10, "E"); _rect(c, 21, 22, 13, 15, "E")   # boots
+    for x0 in (4, 18):                                # short arms up, little mittens, a gap from the helmet
+        _rect(c, 7, 13, x0, x0 + 1, "w")
+        _rect(c, 5, 6, x0 - (x0 == 18) * 0, x0 + 1, "w")
+        c[(14, x0 + (1 if x0 == 4 else 0))] = "w"
+        c[(15, 6 if x0 == 4 else 17)] = "w"
+    return _paint(c)
+
+
+def _look(rows, side):
+    rows = [list(r) for r in rows]
+    x = 8 if side == "l" else 15
+    for y in (12, 13):
+        rows[y][x] = "g"
+    return ["".join(r) for r in rows]
+
+
+SPRITES["sitlong"] = _sit_long()
+SPRITES["lielong"] = _lie_long()
+SPRITES["back20"] = _hang_short()
+SPRITES["backl20"] = _look(SPRITES["back20"], "l")
+SPRITES["backr20"] = _look(SPRITES["back20"], "r")
+
+
+# a little launch stand: the rocket rests on it, clear of the pad
+SPRITES["stand"] = ["...kkkkkkkk...",
+                    "..kEEgEEgEEk..",
+                    "..kkkkkkkkkk..",
+                    "...k.k..k.k...",
+                    "..k..k..k..k..",
+                    ".kk.kk..kk.kk."]
