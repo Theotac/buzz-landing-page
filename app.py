@@ -3253,7 +3253,7 @@ with left:
                 st.html(f'<div class="title">{QUIZ[ss.step]["title"]}</div>')
                 practice()
             else:
-                lc, rc = st.columns([1.32, 1], gap="large")
+                lc, rc = st.columns([1.32, 1], gap="large", vertical_alignment="center")
                 with lc:
                     st.html(f'<div class="title">{step["title"]}</div>')
                     LEFTS[ss.step]()
