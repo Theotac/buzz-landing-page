@@ -216,6 +216,7 @@ ss.setdefault("passed", set())  # steps the student continued past
 ss.setdefault("fly_from", None)  # set for one run while the rocket flies between stops
 ss.setdefault("view", "map")
 ss.setdefault("dir", "f")
+ss.setdefault("flights", 0)  # how many rail flights so far; picks the next flight path
 ss.setdefault("rail_from", None)  # step the rail rocket glides from, for one run
 ss.setdefault("quiz", {})   # step -> indices tapped in its practice task, in order
 ss.setdefault("phase", {})  # step -> "p" (practice) or "a" (apply)  # which way the last step change went, for the slide  # "map" (overview) or "card" (one exercise)
@@ -260,6 +261,7 @@ def go(delta: int) -> None:
         ss.passed.add(ss.step)
     new = max(0, min(len(STEPS) - 1, ss.step + delta))
     ss.rail_from = ss.step if new != ss.step else None
+    ss.flights += ss.rail_from is not None
     ss.step = new
     ss.reached = max(ss.reached, ss.step)
 
@@ -274,6 +276,7 @@ def jump(i: int) -> None:
     else:
         ss.view = "card"
     ss.rail_from = ss.step if (ss.view == "card" and i != ss.step) else None
+    ss.flights += ss.rail_from is not None
     ss.step = i
     ss.reached = max(ss.reached, i)
 
@@ -1033,14 +1036,55 @@ def is_done(i: int) -> bool:
     return bool(STEP_KEYS[i]) and all(filled(k) for k in STEP_KEYS[i])
 
 
-def loop_path(dy: float) -> str:
-    """Flight from the old card (dy above or below) to the new one at (0, 0), like the rocket on
-    learneai.com: leave nose-first, swoop out in one wide S-curve, glide into the new card."""
-    sgn = 1 if dy < 0 else -1            # +1: the new card is further down
-    m, k = dy / 2, abs(dy) * .38
-    out = -min(110, 55 + abs(dy) * .12)  # how far the swoop bulges out towards the big card
+def _swoop(dy, sgn, m, out=None):
+    """One wide S-curve out towards the big card and back into the new card."""
+    k = abs(dy) * .38
+    out = out if out is not None else -min(110, 55 + abs(dy) * .12)
     return (f"M 0 {dy:.0f} C 42 {dy:.0f} {out:.0f} {m - sgn * k:.0f} {out:.0f} {m:.0f} "
             f"C {out:.0f} {m + sgn * k:.0f} -48 0 0 0")
+
+
+def _loop(dy, sgn, m, at=None):
+    """Swing back, loop once (halfway, or at `at`), then fly nose-first into the new card."""
+    at = m if at is None else at
+    r, sweep = 16, 1 if sgn == 1 else 0
+    return (f"M 0 {dy:.0f} C 26 {dy:.0f} 22 {dy + sgn * 24:.0f} -6 {dy + sgn * 26:.0f} "
+            f"C -30 {dy + sgn * 28:.0f} -38 {at - sgn * 22:.0f} -38 {at:.0f} "
+            f"a {r} {r} 0 1 {sweep} {-2 * r} 0 a {r} {r} 0 1 {sweep} {2 * r} 0 "
+            f"C -38 {at + sgn * abs(at) * .75:.0f} -28 0 0 0")
+
+
+def _overshoot(dy, sgn, m):
+    """Fly past the new card, then curl back and settle into it."""
+    o = sgn * 46
+    return (f"M 0 {dy:.0f} C 55 {dy:.0f} 60 {o:.0f} 10 {o:.0f} "
+            f"C -40 {o:.0f} -50 0 0 0")
+
+
+def _weave(dy, sgn, m):
+    """Zig-zag down (or up) the gap in two bends."""
+    p1, p2, k = dy * 2 / 3, dy / 3, abs(dy) / 6
+    return (f"M 0 {dy:.0f} C 35 {dy:.0f} -62 {p1 - sgn * k:.0f} -62 {p1:.0f} "
+            f"C -62 {p1 + sgn * k:.0f} -12 {p2 - sgn * k:.0f} -12 {p2:.0f} "
+            f"C -12 {p2 + sgn * k:.0f} -52 0 0 0")
+
+
+# Each move flies a different path (cycled), each at its own pace (seconds).
+FLIGHTS = [
+    (lambda dy, sgn, m: _swoop(dy, sgn, m), 1.6),
+    (lambda dy, sgn, m: _loop(dy, sgn, m), 1.9),
+    (_overshoot, 1.7),
+    (lambda dy, sgn, m: _swoop(dy, sgn, m, out=-150 - abs(dy) * .1), 1.8),
+    (_weave, 1.8),
+    (lambda dy, sgn, m: _loop(dy, sgn, m, at=dy + sgn * min(70, abs(dy) * .45)), 1.9),  # corkscrew on take-off
+]
+
+
+def flight(dy: float) -> tuple[str, float]:
+    """Path from the old card (dy above or below) to the new one at (0, 0), and its duration."""
+    make, secs = FLIGHTS[ss.flights % len(FLIGHTS)]
+    sgn = 1 if dy < 0 else -1  # +1: the new card is further down
+    return make(dy, sgn, dy / 2), secs
 
 
 def rail_html(active: int) -> str:
@@ -1069,19 +1113,19 @@ def rail_html(active: int) -> str:
     fly, trail = '" style="', ""
     if moved:
         dy = ys[ss.rail_from] - ys[active]
-        d = loop_path(dy)
-        x0, y0b, w, h = -130, min(dy, 0) - 40, 190, abs(dy) + 80
+        d, secs = flight(dy)
+        x0, y0b, w, h = -220, min(dy, 0) - 70, 320, abs(dy) + 140
         tsvg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{x0} {y0b:.0f} {w} {h:.0f}'>"
                 f"<defs><mask id='m'><path d='{d}' fill='none' stroke='#fff' stroke-width='8' pathLength='1' "
                 f"stroke-dasharray='.5 3' stroke-dashoffset='.5'><animate attributeName='stroke-dashoffset' "
-                f"values='.5;-.5' dur='{LOOP_S}s' fill='freeze' calcMode='spline' keyTimes='0;1' keySplines='.45 .05 .3 1'/>"
+                f"values='.5;-.5' dur='{secs}s' fill='freeze' calcMode='spline' keyTimes='0;1' keySplines='.45 .05 .3 1'/>"
                 f"</path></mask></defs><path d='{d}' fill='none' stroke='#6ED3A6' stroke-width='2' "
                 f"stroke-linecap='round' stroke-dasharray='3 6' mask='url(#m)'/></svg>")
         turi = "data:image/svg+xml;utf8," + tsvg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
         trail = (f'<div class="trail" style="left:{x0}px;top:{y0b:.0f}px;width:{w}px;height:{h:.0f}px;'
-                 f'background-image:url(&quot;{turi}&quot;)"></div>')
-        fly = f' fly" style="offset-path:path(\'{d}\');'
-    svg = (f'<div class="wire{" fade" if moved else ""}" style="background-image:url(&quot;{uri}&quot;)"></div>'
+                 f'animation-duration:{secs + 1.2}s;background-image:url(&quot;{turi}&quot;)"></div>')
+        fly = f' fly" style="offset-path:path(\'{d}\');animation-duration:{secs}s;'
+    svg = (f'<div class="wire{" fade" if moved else ""}" style="{f"animation-delay:{secs - .4}s;" if moved else ""}background-image:url(&quot;{uri}&quot;)"></div>'
            f'<div class="dot" style="left:0;top:{y0:.0f}px"></div>'
            f'<div class="rra" style="top:{y1:.0f}px">{trail}<div class="rr{fly}'
            f'background-image:url(&quot;{svg_uri(ROCKET_RIGHT)}&quot;)"></div></div>')
