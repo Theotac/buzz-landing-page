@@ -614,6 +614,12 @@ st.html(f"""
 .chip.active {{ background:#FFFFFF; color:#1C1B19; font-weight:500; width:{CHIP_W + 6}px; height:50px; margin-top:-3px;
   border:1px solid #1C1B19;
   box-shadow: 0 2px 4px rgba(28,27,25,.06), 0 12px 28px rgba(28,27,25,.12); }}
+.rail .leg {{ position:absolute; right:{CHIP_W / 2 - 1:.0f}px; width:0; border-left:2px dashed #D3CEC4; }}
+.rail .leg.flown {{ border-left:2px solid {MINT}; }}
+.rail .wp {{ position:absolute; right:{CHIP_W / 2 - 5:.0f}px; width:10px; height:10px; margin-top:-5px; border-radius:50%;
+  background:#EFEDE8; border:2px solid #D3CEC4; box-sizing:border-box; font-size:0; }}
+.rail .wp.flown {{ background:none; border:none; font-size:13px; line-height:10px; color:{MINT_DARK}; text-align:center;
+  width:14px; right:{CHIP_W / 2 - 7:.0f}px; font-weight:400; }}
 .railfoot {{ position:absolute; width:{CHIP_W}px; right:0; bottom:-34px; font-size:12px; color:#8A857C; }}
 .bar {{ height:3px; border-radius:3px; background:#E2DED6; margin-top:6px; overflow:hidden; width:100%; max-width:150px; }}
 .bar i {{ display:block; height:100%; background:{MINT}; }}
@@ -1325,7 +1331,15 @@ def rail_html(active: int) -> str:
     n = len(STEPS)
     chip_h, ys = CHIP_H, CHIP_Y
 
-    chips = ""
+    # the mission's flight path: a spine down the middle of the cards, solid mint for the stretch already flown,
+    # grey dashes ahead, with a little waypoint in every gap
+    spine = ""
+    for i in range(n - 1):
+        y_a, y_b = ys[i] + chip_h, ys[i + 1]
+        flown = i < active and is_done(i)
+        spine += (f'<i class="leg{" flown" if flown else ""}" style="top:{y_a:.0f}px;height:{y_b - y_a:.0f}px"></i>'
+                  f'<b class="wp{" flown" if flown else ""}" style="top:{(y_a + y_b) / 2:.0f}px">{"✦" if flown else ""}</b>')
+    chips = spine
     for i, s in enumerate(STEPS):
         cls = "active" if i == active else ("done" if is_done(i) else "")
         mark = "●" if i == active else ("✓" if cls == "done" else "")
@@ -1432,12 +1446,13 @@ HOP_T = 90.0                    # one full loop: the launch in the first ~15s, t
 BW = 72                         # astronaut sprite box (24x24 pixels of 3px); his feet are 6px above its bottom
 SLOW = 1.3                      # he cruises: every hop takes this much longer than a snappy one
 LAD_X, LAD_Y0, LAD_Y1 = 470, 14, 292      # a long ladder, straight down beside the 't' of 'first', past the text
-from pixel_art import MOON_HORN, MOON_SEAT
+from pixel_art import MOON_HORN, MOON_SEAT, MOON_TIP
 MOON_S = 108                              # the DreamWorks-style pixel moon hanging on its string below the ladder
 MOON_L = LAD_X - MOON_HORN[0] * 3 - 1     # the string is tied to the tip of its upper horn
 MOON_TOP = LAD_Y1 + 46 - MOON_HORN[1] * 3
 HORN_Y = MOON_TOP + MOON_HORN[1] * 3
 SEAT = (MOON_L + MOON_SEAT[0] * 3 + 1, MOON_TOP + MOON_SEAT[1] * 3)   # where he sits, low in the curve
+TIP = (MOON_L + MOON_TIP[0] * 3 + 1, MOON_TOP + MOON_TIP[1] * 3)     # the lower horn's tip, where he catches himself
 # letters he can stand on, in "Launch your first": centre x -> (letter index, top of the letter)
 SPOT = {15: (0, 9), 81: (2, 22), 185: (5, 9), 264: (8, 21), 327: (10, 22), 357: (12, 9), 392: (14, 22),
         417: (15, 21), 443: (16, 14)}
@@ -1502,7 +1517,7 @@ def _hero_css() -> str:
         lands.append((x, t + .55))
         return t + .78
 
-    hangs, sits, lad_ev, rope_ev, fish_ev, moon_land = [], [], [], [], [], []
+    hangs, sits, lad_ev, rope_ev, fish_ev, moon_land, backs, backl, backr, sil_ev = [], [], [], [], [], [], [], [], [], []
 
     def ladder_trip(t):
         """From the 't' down a long ladder, then down a string onto a little pixel moon, where he sits and fishes
@@ -1518,33 +1533,55 @@ def _hero_css() -> str:
             at(t + .5, LAD_X, yb)
             t += .5
         at(t + .4, LAD_X, LAD_Y1)
-        t_r = t + .2                                             # the string and moon drop down
-        t += 1.6
-        hx = LAD_X - 15                                          # his mitten on the string
-        at(t + .3, hx, LAD_Y1 + 26, .62, .62, ease=down)          # grab the string...
-        hangs.append((t + .2, t + 1.75))
-        at(t + 1.6, hx, HORN_Y - 2, .62, .62, ease="cubic-bezier(.4,0,.6,1)")   # ...zip down it...
+        t_r = t + .2                                             # the moon swings down on its string
+        t += 1.8
         sx, sy = SEAT
-        at(t + 1.75, hx - 2, HORN_Y - 6, .58, .62, ease=down)      # ...let go...
-        at(t + 2.2, sx, sy, .66, .46)                              # ...drop into the moon with a squash
-        at(t + 2.35, sx, sy - 4, .54, .6, ease="ease-out")
-        at(t + 2.55, sx, sy, .56, .56)
-        moon_land.append(t + 2.2)
-        t += 2.6
-        t_sit = t
-        for k_ in range(6):                                      # chill: a slow sway
-            at(t + 1.0, sx, sy, .56, .56, rot=4, ease="ease-in-out")
-            at(t + 2.0, sx, sy, .56, .56, rot=-3, ease="ease-in-out")
-            t += 2.0
-        at(t + .5, sx, sy, .56, .56)
-        sits.append((t_sit, t + .5))
-        fish_ev.append((t_sit + .8, t - .4))
+        tx_, ty_ = TIP
+        S_ = .56
+        # he drops off the bottom of the ladder onto the moon...
+        at(t, LAD_X, LAD_Y1, .95, 1.05, ease=down)
+        at(t + .55, sx - 6, sy, .66 * S_ / .56, .44, ease="ease-out")
+        moon_land.append(t + .55)
+        at(t + .7, sx - 6, sy - 3, S_, S_)
+        # ...wobbles, loses his balance towards the horn...
+        at(t + .9, sx, sy, S_, S_, rot=16)
+        at(t + 1.1, sx + 4, sy, S_, S_, rot=-18)
+        at(t + 1.32, sx + 10, sy - 2, S_, S_, rot=26)
+        # ...slips off the tip and catches it with both hands, back to us
+        hy = ty_ + 33                                            # hanging: hands on the edge, feet below
+        at(t + 1.55, tx_ + 2, hy + 6, S_, S_, rot=8, ease=down)
+        t_hang = t + 1.55
+        at(t + 1.75, tx_ + 2, hy, S_, S_, rot=-5)
+        at(t + 2.0, tx_ + 2, hy + 2, S_, S_, rot=3)
+        at(t + 2.3, tx_ + 2, hy, S_, S_)
+        t += 2.3
+        backs.append((t_hang, t + .8)); t += .8                   # hangs there a moment...
+        backl.append((t, t + .9)); at(t + .9, tx_ + 2, hy, S_, S_); t += .9    # ...looks left...
+        backr.append((t, t + .9)); at(t + .9, tx_ + 2, hy, S_, S_); t += .9    # ...and right...
+        backs.append((t, t + 1.0))
+        at(t + .6, tx_ + 2, hy - 18, S_, S_, ease="cubic-bezier(.5,0,.4,1)")   # ...pulls himself up...
+        at(t + 1.0, tx_ - 4, ty_ - 1, S_, S_)
+        t += 1.0
+        at(t + .45, sx, sy, S_, S_, ease=up)                       # ...and shuffles back into the curve
         t += .5
-        at(t + .35, hx, HORN_Y - 2, .62, .62, ease=up)            # hop up and climb back up the string
-        hangs.append((t + .3, t + 2.3))
-        at(t + 2.1, hx, LAD_Y1 + 26, .62, .62)
-        at(t + 2.4, LAD_X, LAD_Y1)
-        t += 2.4
+        t_sit = t
+        sil_ev.append((t_sit, None))
+        for k_ in range(3):                                      # sits, fishing, a slow sway
+            at(t + 1.1, sx, sy, S_, S_, rot=3, ease="ease-in-out")
+            at(t + 2.2, sx, sy, S_, S_, rot=-2, ease="ease-in-out")
+            t += 2.2
+        fish_ev.append((t_sit + .8, t - .3))
+        at(t + .9, sx - 3, sy + 2, S_, S_, rot=-34, ease="ease-in-out")   # then lies back against the curve
+        at(t + 5.4, sx - 3, sy + 2, S_, S_, rot=-34)
+        at(t + 6.3, sx, sy, S_, S_)
+        t += 6.3
+        sits.append((t_sit, t + .1))
+        sil_ev[-1] = (t_sit, t + .1)
+        # a big jump back up to the foot of the ladder
+        at(t + .15, sx, sy, .62, .5)
+        at(t + .3, sx, sy, .52, .66, ease=up)
+        at(t + .85, LAD_X, LAD_Y1, 1, 1)
+        t += .9
         rope_ev.append((t_r, t + .3))
         for i in range(n - 1, -1, -1):                           # and up the ladder
             ya, yb = LAD_Y0 + (LAD_Y1 - LAD_Y0) * (i + 1) / n, LAD_Y0 + (LAD_Y1 - LAD_Y0) * i / n
@@ -1581,7 +1618,7 @@ def _hero_css() -> str:
     at(t + .95, (px + hx) / 2, min(py, hy) - 34, .5, .5, ease=down)
     at(t + 1.15, hx, hy + 12, .22, .22, op=0)
     t_in = t + 1.15
-    t_go, t_gone = t_in + .7, t_in + .7 + 6.2
+    t_go, t_gone = t_in + .7, t_in + .7 + 5.4
     at(t_gone + 1.5, hx, hy + 12, .22, .22, op=0)
 
     # ---- 2. back on the heading, just hanging around: hops, pauses, the odd wave or look through the telescope
@@ -1622,11 +1659,19 @@ def _hero_css() -> str:
         fr.append("100%{opacity:0}")
         return f"@keyframes {name}{{" + "".join(fr) + "}"
     still, prev = [], 0
-    for a_, b_ in sorted(waves + hangs + sits):
+    for a_, b_ in sorted(waves + hangs + sits + backs + backl + backr):
         still.append((prev, a_ - .01))
         prev = b_ + .01
     still.append((prev, HOP_T))
-    poses = show("p0", still) + show("p1", waves) + show("p2", sits) + show("p3", hangs)   # p1: a crisp salute
+    poses = (show("p0", still) + show("p1", waves) + show("p2", sits) + show("p3", backs) + show("p4", backl)
+             + show("p5", backr))
+    # on the moon he goes dark, a silhouette like the DreamWorks kid
+    sil = ["0%{filter:none}"]
+    for a_, b_ in sil_ev:
+        sil += [f"{pc(a_)}{{filter:none}}", f"{pc(a_ + .9)}{{filter:brightness(0) opacity(.88)}}",
+                f"{pc(b_ - .4)}{{filter:brightness(0) opacity(.88)}}", f"{pc(b_ + .2)}{{filter:none}}"]
+    sil.append("100%{filter:none}")
+    poses += "@keyframes sil{" + "".join(sil) + "}"
 
     # the telescope: out of his backpack in a spinning arc, lands on its tripod beside him, back in later
     ts_k = ["0%{opacity:0;transform:translate(0,0) rotate(0) scale(.3)}"]
@@ -1713,11 +1758,9 @@ def _hero_css() -> str:
     # the end. Plain transforms sampled from the flight curve, so every browser draws it the same.
     import math
 
-    segs = [[(0, 0), (0, -60), (-30, -105), (-110, -118)],          # up off the pad, curling left
-            [(-110, -118), (-210, -132), (-275, -70), (-215, -45)],   # a wide swoop over 'Launch your'
-            [(-215, -45), (-150, -22), (-60, -95), (40, -115)],       # back round to the right
-            [(40, -115), (150, -135), (270, -185), (400, -260)]]      # and away, north-east
-
+    segs = [[(0, 0), (0, -25), (0, -50), (0, -72)],               # a clean, straight lift-off...
+            [(0, -72), (0, -100), (40, -114), (120, -114)],        # ...a smooth turn to the right...
+            [(120, -114), (260, -114), (420, -106), (620, -110)]]  # ...and a long, level glide away
     def bez(u):
         u = min(max(u, 0), 1)
         i_ = min(int(u * len(segs)), len(segs) - 1)
@@ -1730,16 +1773,19 @@ def _hero_css() -> str:
         dy_ = 3 * m * m * (y1 - y0_) + 6 * m * v * (y2 - y1) + 3 * v * v * (y3 - y2)
         return x_, y_, math.degrees(math.atan2(dx_, -dy_))   # angle from straight up
 
-    FLIGHT = 6.2
-    prog = [(FLIGHT * j / 40, (j / 40) ** 1.35) for j in range(41)]   # slow lift-off, then cruising
+    FLIGHT = 5.4
+
+    def _ease(v):                           # gentle start, then steadily faster, like a real launch
+        return v * v * (1.6 - .6 * v)
+    prog = [(FLIGHT * j / 48, _ease(j / 48)) for j in range(49)]
     T = lambda x_, y_, a_, s_=1: f"transform:translate({x_:.1f}px,{y_:.1f}px) rotate({a_:.1f}deg) scale({s_:.2f})"  # noqa: E731
     rk = [f"0%{{{T(0, 0, 0)};opacity:1}}",
           f"{pc(t_in + .05)}{{{T(0, 0, 0)}}}", f"{pc(t_in + .15)}{{{T(0, 1, -3)}}}", f"{pc(t_in + .3)}{{{T(0, 0, 3)}}}",
           f"{pc(t_in + .45)}{{{T(0, 1, -2)}}}", f"{pc(t_in + .6)}{{{T(0, 0, 2)}}}"]
     for dt, u in prog:
         x_, y_, a_ = bez(u)
-        sc = 1 if u < .75 else 1 - .65 * (u - .75) / .25
-        op = 1 if u < .85 else max(0, 1 - (u - .85) / .15)
+        sc = 1 if u < .6 else 1 - .5 * (u - .6) / .4
+        op = 1 if u < .8 else max(0, 1 - (u - .8) / .2)
         rk.append(f"{pc(t_go + dt)}{{{T(x_, y_, a_, sc)};opacity:{op:.2f}}}")
     t_gone = t_go + prog[-1][0]
     t_rk = t_build + 1.05                  # the rocket drops onto the finished pad
@@ -1779,12 +1825,14 @@ def _hero_css() -> str:
     return (".hero h1{position:relative}"
             ".hero .ch{display:inline-block;transform-origin:50% 88%}"
             f".hero .hb{{position:absolute;left:0;top:0;width:{BW}px;height:{BW}px;z-index:5;pointer-events:none;"
-            f"transform-origin:50% 91.7%;animation:hb {HOP_T}s linear infinite}}"
+            f"transform-origin:50% 91.7%;animation:hb {HOP_T}s linear infinite,sil {HOP_T}s linear infinite}}"
             f".hero .hb img{{position:absolute;inset:0;width:{BW}px;height:{BW}px;image-rendering:pixelated}}"
             f".hero .hb .p0{{animation:p0 {HOP_T}s linear infinite}}"
             f".hero .hb .p1{{animation:p1 {HOP_T}s linear infinite}}"
             f".hero .hb .p2{{animation:p2 {HOP_T}s linear infinite}}"
             f".hero .hb .p3{{animation:p3 {HOP_T}s linear infinite}}"
+            f".hero .hb .p4{{animation:p4 {HOP_T}s linear infinite}}"
+            f".hero .hb .p5{{animation:p5 {HOP_T}s linear infinite}}"
             ".hero .blk{position:absolute;background-size:100% 100%;image-rendering:pixelated;z-index:4;"
             "pointer-events:none;transform-origin:50% 100%;opacity:0}"
             f".hero .hr{{position:absolute;left:{RK_X - RK_S / 2:.0f}px;top:{RK_Y - RK_S + 15}px;width:{RK_S}px;height:{RK_S}px;"
@@ -2065,7 +2113,8 @@ def map_html() -> str:
             f'<div class="hero">'
             f'<h1>{stairs_html()}'
             f'<div class="hb"><img class="p0" src="{sprite_uri("guy20")}" alt=""><img class="p1" src="{sprite_uri("salute20")}" alt="">'
-            f'<img class="p2" src="{sprite_uri("sit20")}" alt=""><img class="p3" src="{sprite_uri("hang20")}" alt=""></div>'
+            f'<img class="p2" src="{sprite_uri("sit20")}" alt=""><img class="p3" src="{sprite_uri("back20")}" alt="">'
+            f'<img class="p4" src="{sprite_uri("backl20")}" alt=""><img class="p5" src="{sprite_uri("backr20")}" alt=""></div>'
             f'{ladder_html()}'
             f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'

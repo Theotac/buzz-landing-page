@@ -329,3 +329,52 @@ def _salute():
 
 
 SPRITES["salute20"] = _salute()
+
+
+def _backs():
+    """Back views for hanging off the moon by both hands: arms up, helmet seen from behind (a small mint pack on
+    his back), looking straight ahead, to the left, or to the right."""
+    base = _big_poses()["guy20"]
+
+    def make(look):
+        g = [r[:] for r in base]
+        for y in range(11, 16):                    # no visor from behind: all helmet
+            for x in range(8, 16):
+                g[y][x] = "w"
+        if look == "l":
+            for y in (12, 13):
+                g[y][8] = "g"; g[y][9] = "k"
+        if look == "r":
+            for y in (12, 13):
+                g[y][15] = "g"; g[y][14] = "k"
+        for y, xs in ((17, (7, 16)), (18, (6, 7, 16, 17)), (19, (6, 7, 16, 17))):   # side arms off
+            for x in xs:
+                g[y][x] = "."
+        g[18][8] = "k"; g[18][15] = "k"; g[19][8] = "k"; g[19][15] = "k"
+        for y in range(16, 20):                    # a little life-support pack
+            for x in range(9, 15):
+                g[y][x] = "k" if y in (16, 19) or x in (9, 14) else ("g" if y == 17 else "E")
+        white = set()
+        for x0 in (4, 17):                         # both arms straight up, mittens on top
+            for y in range(6, 17):
+                white |= {(y, x0), (y, x0 + 1)}
+            white |= {(4, x0), (4, x0 + 1), (5, x0 - 1), (5, x0), (5, x0 + 1), (5, x0 + 2)}
+        white |= {(16, 6), (16, 17), (15, 6), (15, 17)}
+        for (y, x) in white:
+            if g[y][x] == ".":
+                g[y][x] = "w"
+        out = [r[:] for r in g]
+        for (y, x) in white:
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                yy, xx = y + dy, x + dx
+                if 0 <= yy < 24 and 0 <= xx < 24 and g[yy][xx] == ".":
+                    out[yy][xx] = "k"
+        return ["".join(r) for r in out]
+    return {"back20": make(""), "backl20": make("l"), "backr20": make("r")}
+
+
+SPRITES.update(_backs())
+# the moon goes pale and cool like the DreamWorks one, and we note the tip of its lower horn (where he catches himself)
+PALETTE.update({"m": "#F3F6FF", "M": "#CBD8F2", "c": "#B9C8E8"})
+MOON_TIP = max(((y, x) for y in range(18, 36) for x in range(36) if SPRITES["moon"][y][x] != "."), key=lambda p_: p_[1])
+MOON_TIP = (MOON_TIP[1], MOON_TIP[0])
