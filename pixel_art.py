@@ -209,3 +209,63 @@ def _telescope():
 
 
 SPRITES["telescope"] = _telescope()
+
+
+# ---- bigger 24x24 poses for the heading astronaut, so a fat, puffy (Michelin) arm fits beside his helmet.
+# The arm goes out from the shoulder, bends at the elbow and holds a big round mitten up; E = soft grey creases.
+_ARM = {  # row: columns 16..23
+    2: "....kkk.", 3: "...kwwwk", 4: "..kwwwwk", 5: ".kwwwwwk", 6: ".kkwwwwk",
+    7: "...kwwk.", 8: "...kggk.", 9: "..kwwwwk", 10: "..kEEEEk", 11: "..kwwwwk", 12: "..kwwwwk",
+    13: "..kEEEEk", 14: "kkkwwwwk", 15: "wwEwwwwk", 16: "wwEwwwwk", 17: "kkkkkkk.",
+}
+
+
+def _big_poses():
+    body = [list("......" + r + "......") for r in GUY]           # 12x14 -> 24 wide, centred
+    body = [list("." * 24) for _ in range(8)] + body + [list("." * 24) for _ in range(2)]   # 24x24
+    stand = [r[:] for r in body]
+
+    def arm(shift):
+        g = [r[:] for r in body]
+        for y in (17, 18, 19):                                    # his own right arm leaves his side
+            for x in (16, 17, 18):
+                g[y][x] = "."
+        g[18][15] = "k"; g[19][15] = "k"
+        for y, row in _ARM.items():
+            yy = y + 1
+            sh = shift if y <= 8 else 0                            # the mitten tips over as he waves
+            for i, c in enumerate(row):
+                x = 16 + i + sh
+                if c != "." and 0 <= x < 24:
+                    g[yy][x] = c
+        return g
+
+    sit = [r[:] for r in body]
+    sit[19] = list(".......kkkwwwwwwkkk.....")
+    sit[20] = list(".........kwwwwwwwwwk....")
+    sit[21] = list(".........kkkkkkkkwwk....")
+    sit[22] = list("................kkk.....")
+    return {"guy20": stand, "wave20a": arm(0), "wave20b": arm(-1), "hang20": arm(0), "sit20": sit}
+
+
+for _n, _g in _big_poses().items():
+    SPRITES[_n] = ["".join(r) for r in _g]
+
+
+def _ladder(cells_w, cells_h, x0, y0, x1, y1):
+    """A pixel ladder from (x0,y0) to (x1,y1) in a cells_w x cells_h grid: two navy rails, mint rungs."""
+    import math
+    g = [["."] * cells_w for _ in range(cells_h)]
+    L = math.hypot(x1 - x0, y1 - y0)
+    ux, uy = (x1 - x0) / L, (y1 - y0) / L
+    nx, ny = -uy, ux
+    for y in range(cells_h):
+        for x in range(cells_w):
+            cx, cy = x + .5 - x0, y + .5 - y0
+            u, d = cx * ux + cy * uy, cx * nx + cy * ny
+            if -.5 <= u <= L + .5:
+                if abs(abs(d) - 2.2) < .62:
+                    g[y][x] = "k"
+                elif abs(d) < 1.7 and abs((u % 3.4) - 1.7) < .5:
+                    g[y][x] = "G"
+    return ["".join(r) for r in g]

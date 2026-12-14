@@ -1372,7 +1372,10 @@ LETTERS = "".join(f'<span class="ch c{i}">{c}</span>' if c != " " else " " for i
 # Letter centres and tops were measured from the rendered 62px heading.
 # --------------------------------------------------------------------------- #
 HOP_T = 90.0                    # one full loop: the launch in the first ~15s, then he just hangs around
-BW = 48                         # astronaut sprite box (16x16 pixels of 3px); his feet are 6px above its bottom
+BW = 72                         # astronaut sprite box (24x24 pixels of 3px); his feet are 6px above its bottom
+SLOW = 1.3                      # he cruises: every hop takes this much longer than a snappy one
+LAD_TOP, LAD_BOT = (392, 22), (306, 83)   # the ladder: from the top of the 'r' in 'first' down to the 'g' in 'page'
+ROPE_X, SEAT = 326, (305, 121)            # the rope down the 'g', and his seat in its hook
 # letters he can stand on, in "Launch your first": centre x -> (letter index, top of the letter)
 SPOT = {15: (0, 9), 81: (2, 22), 185: (5, 9), 264: (8, 21), 327: (10, 22), 357: (12, 9), 392: (14, 22),
         417: (15, 21), 443: (16, 14)}
@@ -1403,29 +1406,30 @@ def _hero_css() -> str:
         then flip it back in. About 4.2s."""
         y = SPOT[x][1]
         at(t, x, y)
-        at(t + .12, x, y, 1.1, .88)              # a little crouch as he reaches back
-        at(t + .3, x, y, .96, 1.05)
-        at(t + .75, x, y)
-        at(t + 1.0, x, y, rot=9)                  # lean in to the eyepiece
-        at(t + 3.2, x, y, rot=9)
-        at(t + 3.4, x, y, rot=-4)
-        at(t + 3.55, x, y, 1.1, .88)
-        at(t + 3.9, x, y)
+        at(t + .25, x, y, 1.1, .88)              # a little crouch as he reaches back
+        at(t + .55, x, y, .96, 1.05)
+        at(t + 1.3, x, y)
+        at(t + 1.9, x, y, rot=10)                 # lean in to the eyepiece
+        at(t + 6.4, x, y, rot=10)
+        at(t + 6.8, x, y, rot=-3)
+        at(t + 7.05, x, y, 1.1, .88)
+        at(t + 7.5, x, y)
         scopes_ev.append((t, x))
-        return t + 4.2
+        return t + 7.9
 
     def hop(t, a, b, h=24, s=1.0):
         """Crouch, take off, arc over, land with a squash. Takes 0.78s; returns the landing time."""
         (xa, ya), (xb, yb) = a, b
+        q = SLOW
         at(t, xa, ya, s, s)
-        at(t + .1, xa, ya, 1.12 * s, .84 * s)
-        at(t + .18, xa, ya, .92 * s, 1.1 * s, ease=up)
-        at(t + .4, (xa + xb) / 2, min(ya, yb) - h, s, s, ease=down)
-        at(t + .6, xb, yb, 1.16 * s, .82 * s)
-        at(t + .78, xb, yb, s, s)
+        at(t + .1 * q, xa, ya, 1.12 * s, .84 * s)
+        at(t + .18 * q, xa, ya, .92 * s, 1.1 * s, ease=up)
+        at(t + .4 * q, (xa + xb) / 2, min(ya, yb) - h, s, s, ease=down)
+        at(t + .6 * q, xb, yb, 1.16 * s, .82 * s)
+        at(t + .78 * q, xb, yb, s, s)
         if b[0] in SPOT:
-            lands.append((b[0], t + .6))
-        return t + .78
+            lands.append((b[0], t + .6 * q))
+        return t + .78 * SLOW
 
     def drop(t, x):
         X = x - BW / 2
@@ -1435,6 +1439,59 @@ def _hero_css() -> str:
         at(t + .78, *sp(x))
         lands.append((x, t + .55))
         return t + .78
+
+    hangs, sits, lad_ev, rope_ev, fish_ev = [], [], [], [], []
+
+    def ladder_trip(t):
+        """From the 'r' down a ladder to the 'g', down a rope into its hook, and a long sit there, swaying gently
+        with a fishing line out, like the kid on the DreamWorks moon. Then all the way back up. About 24s."""
+        (x0, y0), (x1, y1) = LAD_TOP, LAD_BOT
+        t_l = t
+        at(t, x0, y0); t += .9                                  # the ladder unrolls down to the 'g'
+        at(t, x0, y0)
+        n = 6
+        for i in range(1, n + 1):                               # climb down, rung by rung
+            xa, ya = x0 + (x1 - x0) * (i - 1) / n, y0 + (y1 - y0) * (i - 1) / n
+            xb, yb = x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n
+            at(t + .3, (xa + xb) / 2, (ya + yb) / 2 - 3)
+            at(t + .6, xb, yb)
+            t += .6
+        at(t + .5, x1, y1)
+        t_r = t + .3                                             # the rope drops down the 'g'
+        t += 1.1
+        sx, sy = SEAT
+        hx = ROPE_X - 18                                          # his mitten on the rope
+        at(t, x1, y1)
+        at(t + .35, hx, y1 - 10, .7, .7, ease=up)                 # grab the rope...
+        hangs.append((t + .2, t + 2.6))
+        at(t + .6, hx, y1 + 4, .7, .7)
+        at(t + 2.2, hx, sy - 2, .7, .7)                            # ...slide down...
+        at(t + 2.6, sx, sy, .62, .62)                              # ...and settle into the hook
+        t += 2.6
+        t_sit = t
+        for k_ in range(5):                                      # chill: a slow sway
+            at(t + .9, sx, sy, .62, .62, rot=4, ease="ease-in-out")
+            at(t + 1.8, sx, sy, .62, .62, rot=-3, ease="ease-in-out")
+            t += 1.8
+        at(t + .5, sx, sy, .62, .62)
+        sits.append((t_sit, t + .5))
+        fish_ev.append((t_sit + .8, t - .4))
+        t += .5
+        hangs.append((t, t + 2.4))
+        at(t + .3, hx, sy - 2, .7, .7)                             # back up the rope
+        at(t + 2.1, hx, y1 - 10, .7, .7)
+        at(t + 2.4, x1, y1)
+        t += 2.4
+        rope_ev.append((t_r, t + .2))
+        for i in range(n - 1, -1, -1):                           # and up the ladder
+            xa, ya = x0 + (x1 - x0) * (i + 1) / n, y0 + (y1 - y0) * (i + 1) / n
+            xb, yb = x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n
+            at(t + .3, (xa + xb) / 2, (ya + yb) / 2 - 4)
+            at(t + .65, xb, yb)
+            t += .65
+        at(t + .3, x0, y0)
+        lad_ev.append((t_l, t + .3))
+        return t + 1.2
 
     def hold(t, x, secs):
         at(t, *sp(x))
@@ -1447,7 +1504,7 @@ def _hero_css() -> str:
         t = hop(t + .15, sp(a_), sp(b_), h=26)
     t = telescope(t, 392)
     t = hop(t, sp(392), sp(417), h=26)
-    waves += [(t + .1, t + .4), (t + .6, t + .9), (t + 1.1, t + 1.35)]; t = hold(t, 417, 1.45)
+    waves.append((t + .15, t + 2.0)); t = hold(t, 417, 2.2)
     t_build = t                            # now the stairs build themselves, block by block
     t = hold(t, 417, 1.9)
     pts = [sp(417)] + [(x + STEP_W / 2 + DEP[0] / 2, y + DEP[1] / 2) for x, y in STEPS_XY] + [(PAD[0] + 14, PAD[2] - 3)]
@@ -1462,17 +1519,22 @@ def _hero_css() -> str:
     at(t + .95, (px + hx) / 2, min(py, hy) - 34, .5, .5, ease=down)
     at(t + 1.15, hx, hy + 12, .22, .22, op=0)
     t_in = t + 1.15
-    t_go, t_gone = t_in + .7, t_in + 2.9
+    t_go, t_gone = t_in + .7, t_in + .7 + 6.2
     at(t_gone + 1.5, hx, hy + 12, .22, .22, op=0)
 
     # ---- 2. back on the heading, just hanging around: hops, pauses, the odd wave or look through the telescope
     rnd = random.Random(7)
     xs = sorted(SPOT)
     x = 264
-    t = drop(t_gone + 1.6, x)
+    t = drop(t_gone + 10, x)                # the sky stays empty for a while after the launch
+    trips = 0
     while t < HOP_T - 4:
         r = rnd.random()
-        if r < .45:
+        if (trips == 0 and t > t_gone + 16) or (trips == 1 and r < .12 and HOP_T - 34 > t > t_gone + 55):
+            if x != 392:
+                t = hop(t + .2, sp(x), sp(392), h=26); x = 392
+            t = ladder_trip(t); trips += 1
+        elif r < .45:
             i = xs.index(x)
             j = min(len(xs) - 1, max(0, i + rnd.choice([-2, -1, 1, 1, 2])))
             t = hop(t + rnd.uniform(.1, .5), sp(x), sp(xs[j]), h=rnd.choice([18, 24, 30]))
@@ -1482,7 +1544,7 @@ def _hero_css() -> str:
         elif r < .72:
             t = telescope(t, x)
         elif r < .8:
-            waves += [(t + .1, t + .4), (t + .6, t + .9)]; t = hold(t, x, 1.0)
+            waves.append((t + .15, t + 1.9)); t = hold(t, x, 2.1)
         else:
             t = hold(t, x, rnd.uniform(1.2, 2.8))                           # idle
     # off he goes, up and out, to come back for the next launch
@@ -1497,12 +1559,18 @@ def _hero_css() -> str:
             fr.append(f"{pc(a_ - .01)}{{opacity:0}}{pc(a_)}{{opacity:1}}{pc(b_)}{{opacity:1}}{pc(b_ + .01)}{{opacity:0}}")
         fr.append("100%{opacity:0}")
         return f"@keyframes {name}{{" + "".join(fr) + "}"
+    wa, wb = [], []
+    for a_, b_ in waves:                    # the mitten tips back and forth while he waves
+        tt, flip = a_, 0
+        while tt < b_ - .01:
+            (wa if flip == 0 else wb).append((tt, min(b_, tt + .26)))
+            tt += .28; flip ^= 1
     still, prev = [], 0
-    for a_, b_ in sorted(waves + scopes):
+    for a_, b_ in sorted(waves + hangs + sits):
         still.append((prev, a_ - .01))
         prev = b_ + .01
     still.append((prev, HOP_T))
-    poses = show("p0", still) + show("p1", waves) + show("p2", scopes)
+    poses = show("p0", still) + show("p1", wa + hangs) + show("p2", sits) + show("p3", wb)
 
     # the telescope: out of his backpack in a spinning arc, lands on its tripod beside him, back in later
     ts_k = ["0%{opacity:0;transform:translate(0,0) rotate(0) scale(.3)}"]
@@ -1510,24 +1578,24 @@ def _hero_css() -> str:
     for t0, x in scopes_ev:
         y = SPOT[x][1]
         bx, by = x - 10 - 24, y - 30 - 24        # his back (telescope box is 48px, centred)
-        fx, fy = x + 26 - 24, y - 45             # set down to his right, tripod feet on the letter
+        fx, fy = x + 44 - 24, y - 45             # set down to his right, tripod feet on the letter
         tr = lambda X, Y, r, s_: f"transform:translate({X:.0f}px,{Y:.0f}px) rotate({r}deg) scale({s_})"  # noqa: E731
-        ts_k += [f"{pc(t0 + .15)}{{opacity:0;{tr(bx, by, 0, .3)}}}",
-                 f"{pc(t0 + .2)}{{opacity:1;{tr(bx, by, 0, .4)};animation-timing-function:{up}}}",
-                 f"{pc(t0 + .45)}{{opacity:1;{tr((bx + fx) / 2, fy - 46, 200, .9)};animation-timing-function:{down}}}",
-                 f"{pc(t0 + .7)}{{opacity:1;{tr(fx, fy, 360, 1)}}}",
-                 f"{pc(t0 + .78)}{{opacity:1;{tr(fx, fy + 2, 360, 1)}}}",
-                 f"{pc(t0 + .86)}{{opacity:1;{tr(fx, fy, 360, 1)}}}",
-                 f"{pc(t0 + 3.4)}{{opacity:1;{tr(fx, fy, 360, 1)};animation-timing-function:{up}}}",
-                 f"{pc(t0 + 3.6)}{{opacity:1;{tr((bx + fx) / 2, fy - 36, 220, .7)};animation-timing-function:{down}}}",
-                 f"{pc(t0 + 3.8)}{{opacity:0;{tr(bx, by, 0, .3)}}}"]
+        ts_k += [f"{pc(t0 + .3)}{{opacity:0;{tr(bx, by, 0, .3)}}}",
+                 f"{pc(t0 + .38)}{{opacity:1;{tr(bx, by, 0, .4)};animation-timing-function:{up}}}",
+                 f"{pc(t0 + .8)}{{opacity:1;{tr((bx + fx) / 2, fy - 50, 200, .9)};animation-timing-function:{down}}}",
+                 f"{pc(t0 + 1.2)}{{opacity:1;{tr(fx, fy, 360, 1)}}}",
+                 f"{pc(t0 + 1.32)}{{opacity:1;{tr(fx, fy + 2, 360, 1)}}}",
+                 f"{pc(t0 + 1.45)}{{opacity:1;{tr(fx, fy, 360, 1)}}}",
+                 f"{pc(t0 + 6.7)}{{opacity:1;{tr(fx, fy, 360, 1)};animation-timing-function:{up}}}",
+                 f"{pc(t0 + 7.0)}{{opacity:1;{tr((bx + fx) / 2, fy - 40, 220, .7)};animation-timing-function:{down}}}",
+                 f"{pc(t0 + 7.3)}{{opacity:0;{tr(bx, by, 0, .3)}}}"]
         # the shooting star: streaks across the sky where the telescope points, just after he leans in
-        ss_ = t0 + 1.5
-        sx0, sy0, sx1, sy1 = x + 120, -175, x + 300, -110
+        ss_ = t0 + 2.6
+        sx0, sy0, sx1, sy1 = x + 120, -175, x + 320, -102
         sh_k += [f"{pc(ss_ - .01)}{{opacity:0;transform:translate({sx0}px,{sy0}px) rotate(20deg) scaleX(.2)}}",
-                 f"{pc(ss_ + .1)}{{opacity:1;transform:translate({sx0 + 30}px,{sy0 + 11}px) rotate(20deg) scaleX(1)}}",
-                 f"{pc(ss_ + .75)}{{opacity:1;transform:translate({sx1 - 30}px,{sy1 - 11}px) rotate(20deg) scaleX(1)}}",
-                 f"{pc(ss_ + 1.0)}{{opacity:0;transform:translate({sx1}px,{sy1}px) rotate(20deg) scaleX(.3)}}"]
+                 f"{pc(ss_ + .35)}{{opacity:1;transform:translate({sx0 + 40}px,{sy0 + 15}px) rotate(20deg) scaleX(1)}}",
+                 f"{pc(ss_ + 2.0)}{{opacity:1;transform:translate({sx1 - 40}px,{sy1 - 15}px) rotate(20deg) scaleX(1)}}",
+                 f"{pc(ss_ + 2.6)}{{opacity:0;transform:translate({sx1}px,{sy1}px) rotate(20deg) scaleX(.3)}}"]
     ts_k.append("100%{opacity:0;transform:translate(0,0) rotate(0) scale(.3)}")
     sh_k.append("100%{opacity:0}")
     scope_css = ("@keyframes ts{" + "".join(ts_k) + "}@keyframes shoot{" + "".join(sh_k) + "}"
@@ -1541,6 +1609,29 @@ def _hero_css() -> str:
                  f"animation:shoot {HOP_T}s linear infinite}}"
                  ".hero .shoot::after{content:'';position:absolute;right:-3px;top:-3px;width:9px;height:9px;border-radius:50%;"
                  "background:#E9FFF7;box-shadow:0 0 10px #2FD9A8,0 0 20px rgba(47,217,168,.8)}")
+
+    def spans(name, ev, on=.01, off=.01, extra=""):
+        fr = ["0%{opacity:0" + extra + "}"]
+        for a_, b_ in ev:
+            fr.append(f"{pc(a_ - .01)}{{opacity:0}}{pc(a_ + on)}{{opacity:1}}{pc(b_)}{{opacity:1}}{pc(b_ + off)}{{opacity:0}}")
+        fr.append("100%{opacity:0}")
+        return f"@keyframes {name}{{" + "".join(fr) + "}"
+    lad_k = ["0%{clip-path:inset(0 0 100% 0);opacity:1}"]
+    for a_, b_ in lad_ev:
+        lad_k += [f"{pc(a_)}{{clip-path:inset(0 0 100% 0)}}", f"{pc(a_ + .9)}{{clip-path:inset(0 0 0 0)}}",
+                  f"{pc(b_)}{{clip-path:inset(0 0 0 0)}}", f"{pc(b_ + .8)}{{clip-path:inset(0 0 100% 0)}}"]
+    lad_k.append("100%{clip-path:inset(0 0 100% 0)}")
+    rope_k = ["0%{clip-path:inset(0 0 100% 0)}"]
+    for a_, b_ in rope_ev:
+        rope_k += [f"{pc(a_)}{{clip-path:inset(0 0 100% 0)}}", f"{pc(a_ + .6)}{{clip-path:inset(0 0 0 0)}}",
+                   f"{pc(b_)}{{clip-path:inset(0 0 0 0)}}", f"{pc(b_ + .6)}{{clip-path:inset(0 0 100% 0)}}"]
+    rope_k.append("100%{clip-path:inset(0 0 100% 0)}")
+    trip_css = ("@keyframes lad{" + "".join(lad_k) + "}@keyframes rope{" + "".join(rope_k) + "}"
+                + spans("fish", fish_ev, on=.8, off=.4)
+                + f".hero .lad{{animation:lad {HOP_T}s linear infinite}}.hero .rope{{animation:rope {HOP_T}s linear infinite}}"
+                + f".hero .fish{{animation:fish {HOP_T}s linear infinite}}"
+                + ".hero .fish .bob{animation:bob 2.4s ease-in-out infinite}"
+                + "@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}")
 
     letter = ""
     for xi, (ci, _) in SPOT.items():
@@ -1556,24 +1647,33 @@ def _hero_css() -> str:
     # the end. Plain transforms sampled from the flight curve, so every browser draws it the same.
     import math
 
+    segs = [[(0, 0), (0, -60), (-30, -105), (-110, -118)],          # up off the pad, curling left
+            [(-110, -118), (-210, -132), (-275, -70), (-215, -45)],   # a wide swoop over 'Launch your'
+            [(-215, -45), (-150, -22), (-60, -95), (40, -115)],       # back round to the right
+            [(40, -115), (150, -135), (270, -185), (400, -260)]]      # and away, north-east
+
     def bez(u):
-        (x0_, y0_), (x1, y1), (x2, y2), (x3, y3) = FLY
-        m = 1 - u
-        x_ = m ** 3 * x0_ + 3 * m * m * u * x1 + 3 * m * u * u * x2 + u ** 3 * x3
-        y_ = m ** 3 * y0_ + 3 * m * m * u * y1 + 3 * m * u * u * y2 + u ** 3 * y3
-        dx_ = 3 * m * m * (x1 - x0_) + 6 * m * u * (x2 - x1) + 3 * u * u * (x3 - x2)
-        dy_ = 3 * m * m * (y1 - y0_) + 6 * m * u * (y2 - y1) + 3 * u * u * (y3 - y2)
+        u = min(max(u, 0), 1)
+        i_ = min(int(u * len(segs)), len(segs) - 1)
+        v = u * len(segs) - i_
+        (x0_, y0_), (x1, y1), (x2, y2), (x3, y3) = segs[i_]
+        m = 1 - v
+        x_ = m ** 3 * x0_ + 3 * m * m * v * x1 + 3 * m * v * v * x2 + v ** 3 * x3
+        y_ = m ** 3 * y0_ + 3 * m * m * v * y1 + 3 * m * v * v * y2 + v ** 3 * y3
+        dx_ = 3 * m * m * (x1 - x0_) + 6 * m * v * (x2 - x1) + 3 * v * v * (x3 - x2)
+        dy_ = 3 * m * m * (y1 - y0_) + 6 * m * v * (y2 - y1) + 3 * v * v * (y3 - y2)
         return x_, y_, math.degrees(math.atan2(dx_, -dy_))   # angle from straight up
 
-    prog = [(0, 0), (.35, .04), (.7, .14), (1.0, .26), (1.3, .4), (1.6, .56), (1.9, .72), (2.2, .87), (2.5, 1.0)]
+    FLIGHT = 6.2
+    prog = [(FLIGHT * j / 40, (j / 40) ** 1.35) for j in range(41)]   # slow lift-off, then cruising
     T = lambda x_, y_, a_, s_=1: f"transform:translate({x_:.1f}px,{y_:.1f}px) rotate({a_:.1f}deg) scale({s_:.2f})"  # noqa: E731
     rk = [f"0%{{{T(0, 0, 0)};opacity:1}}",
           f"{pc(t_in + .05)}{{{T(0, 0, 0)}}}", f"{pc(t_in + .15)}{{{T(0, 1, -3)}}}", f"{pc(t_in + .3)}{{{T(0, 0, 3)}}}",
           f"{pc(t_in + .45)}{{{T(0, 1, -2)}}}", f"{pc(t_in + .6)}{{{T(0, 0, 2)}}}"]
     for dt, u in prog:
         x_, y_, a_ = bez(u)
-        sc = 1 - .65 * u
-        op = 1 if u < .7 else max(0, 1 - (u - .7) * 3.4)
+        sc = 1 if u < .75 else 1 - .65 * (u - .75) / .25
+        op = 1 if u < .85 else max(0, 1 - (u - .85) / .15)
         rk.append(f"{pc(t_go + dt)}{{{T(x_, y_, a_, sc)};opacity:{op:.2f}}}")
     t_gone = t_go + prog[-1][0]
     t_rk = t_build + 1.05                  # the rocket drops onto the finished pad
@@ -1597,9 +1697,9 @@ def _hero_css() -> str:
 
     # trail: little mint dashes left along the curve as the rocket passes, fading behind it
     puffs = []
-    n = 16
+    n = 30
     for i in range(1, n + 1):
-        u = i / (n + 1) * .85
+        u = i / (n + 1) * .9
         for (ta, ua), (tb, ub) in zip(prog, prog[1:]):
             if ua <= u <= ub:
                 tp = t_go + ta + (u - ua) / (ub - ua) * (tb - ta)
@@ -1613,11 +1713,12 @@ def _hero_css() -> str:
     return (".hero h1{position:relative}"
             ".hero .ch{display:inline-block;transform-origin:50% 88%}"
             f".hero .hb{{position:absolute;left:0;top:0;width:{BW}px;height:{BW}px;z-index:5;pointer-events:none;"
-            f"transform-origin:50% 88%;animation:hb {HOP_T}s linear infinite}}"
+            f"transform-origin:50% 91.7%;animation:hb {HOP_T}s linear infinite}}"
             f".hero .hb img{{position:absolute;inset:0;width:{BW}px;height:{BW}px;image-rendering:pixelated}}"
             f".hero .hb .p0{{animation:p0 {HOP_T}s linear infinite}}"
             f".hero .hb .p1{{animation:p1 {HOP_T}s linear infinite}}"
             f".hero .hb .p2{{animation:p2 {HOP_T}s linear infinite}}"
+            f".hero .hb .p3{{animation:p3 {HOP_T}s linear infinite}}"
             ".hero .blk{position:absolute;background-size:100% 100%;image-rendering:pixelated;z-index:4;"
             "pointer-events:none;transform-origin:50% 100%;opacity:0}"
             f".hero .hr{{position:absolute;left:{RK_X - RK_S / 2:.0f}px;top:{RK_Y - RK_S + 15}px;width:{RK_S}px;height:{RK_S}px;"
@@ -1625,7 +1726,7 @@ def _hero_css() -> str:
             f".hero .hr img{{position:absolute;inset:0;width:{RK_S}px;height:{RK_S}px;image-rendering:pixelated}}"
             f".hero .hr .fire{{opacity:0;animation:fire {HOP_T}s linear infinite}}"
             f".hero .tp{{position:absolute;width:6px;height:3px;background:{MINT};opacity:0;z-index:2;pointer-events:none}}"
-            + buddy + poses + letter + rocket + stairs_anim + scope_css + "".join(puffs) + STARS_CSS)
+            + buddy + poses + letter + rocket + stairs_anim + scope_css + trip_css + "".join(puffs) + STARS_CSS)
 
 
 SX0, SY0, SW, SH = 450, -70, 170, 130   # the stairs drawing's box, in heading coordinates
@@ -1702,16 +1803,44 @@ def _blocks():
 BLOCKS = None
 
 
+def ladder_html() -> str:
+    """The pixel ladder (r -> g), the rope down the g, and his fishing line with a little star on it."""
+    from pixel_art import _ladder
+    (x0, y0), (x1, y1) = LAD_TOP, LAD_BOT
+    lx0, ly0 = min(x0, x1) - 12, min(y0, y1) - 8                   # ladder box, in heading px
+    lx1, ly1 = max(x0, x1) + 12, max(y0, y1) + 8
+    cw, ch = round((lx1 - lx0) / PX), round((ly1 - ly0) / PX)
+    rows = _ladder(cw, ch, (x0 + 6 - lx0) / PX, (y0 + 2 - ly0) / PX, (x1 - 6 - lx0) / PX, (y1 + 2 - ly0) / PX)
+    rects = "".join(f"<rect x='{x}' y='{y}' width='1' height='1' fill='{ {'k': NAVY, 'G': '#2C9A7B'}[c]}'/>"
+                    for y, r in enumerate(rows) for x, c in enumerate(r) if c != ".")
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {cw} {ch}' shape-rendering='crispEdges'>{rects}</svg>"
+    uri = "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+    sx, sy = SEAT
+    return (f'<i class="lad" style="position:absolute;left:{lx0}px;top:{ly0}px;width:{cw * PX}px;height:{ch * PX}px;'
+            f'background:url(&quot;{uri}&quot;) no-repeat 0 0/100% 100%;image-rendering:pixelated;z-index:4;'
+            f'pointer-events:none;clip-path:inset(0 0 100% 0)"></i>'
+            f'<i class="rope" style="position:absolute;left:{ROPE_X - 2}px;top:{LAD_BOT[1] - 4}px;width:3px;'
+            f'height:{sy - LAD_BOT[1] + 4}px;z-index:4;pointer-events:none;clip-path:inset(0 0 100% 0);'
+            f'background:repeating-linear-gradient(to bottom,#A0673C 0 3px,#D9A46C 3px 6px)"></i>'
+            f'<i class="fish" style="position:absolute;left:{sx + 14}px;top:{sy - 14}px;width:30px;height:46px;'
+            f'z-index:4;pointer-events:none;opacity:0">'
+            f'<i style="position:absolute;left:0;top:0;width:24px;height:2px;background:{NAVY};transform:rotate(-30deg);'
+            f'transform-origin:0 50%"></i>'
+            f'<i class="line" style="position:absolute;left:21px;top:-12px;width:1px;height:50px;background:rgba(22,32,59,.55)"></i>'
+            f'<b class="bob" style="position:absolute;left:15px;top:34px;font-size:13px;color:#2FD9A8;'
+            f'text-shadow:0 0 4px rgba(47,217,168,.7);font-weight:400">✦</b></i>')
+
+
 def stairs_html() -> str:
     return "".join(f'<i class="blk blk{i}" style="left:{l}px;top:{t}px;width:{w}px;height:{h}px;'
                    f'background-image:url(&quot;{u}&quot;)"></i>' for i, (l, t, w, h, u) in enumerate(BLOCKS))
 
 
 STARS_CSS = (
-    ".st-key-banner,.st-key-top{position:relative;z-index:6}"
+    ".st-key-banner,.st-key-top{position:relative;z-index:1000;transform:translateZ(0)}"
     "@media (max-width:1320px){.st-key-map{zoom:.9}}@media (max-width:1190px){.st-key-map{zoom:.8}}"
     "@media (max-width:1060px){.st-key-map{zoom:.7}}"
-    f".mapart .stars,.mapart .twinkles{{position:absolute;top:-10px;bottom:-10px;left:{STAR_L}px;"
+    f".mapart .stars,.mapart .twinkles{{position:absolute;top:0;bottom:0;left:{STAR_L}px;"
     f"width:{STAR_R - STAR_L}px;pointer-events:none;"
     "-webkit-mask-image:radial-gradient(ellipse 58% 54% at 55% 50%,#000 35%,transparent 100%);"
     "mask-image:radial-gradient(ellipse 58% 54% at 55% 50%,#000 35%,transparent 100%)}"
@@ -1720,15 +1849,15 @@ STARS_CSS = (
     # turquoise light: a slow breathing tint over the whole lattice, plus a bright band (with a soft glow)
     # sweeping across it, like laurence.com's diamonds
     ".mapart .stars .tint{-webkit-mask-image:radial-gradient(ellipse 60% 55% at 60% 45%,#000 10%,transparent 80%);"
-    "mask-image:radial-gradient(ellipse 60% 55% at 60% 45%,#000 10%,transparent 80%);animation:breathe 6s ease-in-out infinite}"
-    "@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}"
-    ".mapart .stars .glint,.mapart .stars .glow{-webkit-mask-image:linear-gradient(120deg,transparent 30%,#000 50%,transparent 70%);"
-    "mask-image:linear-gradient(120deg,transparent 30%,#000 50%,transparent 70%);"
-    "-webkit-mask-size:300% 300%;mask-size:300% 300%;animation:glint 7s ease-in-out infinite}"
-    ".mapart .stars .glow{filter:blur(3px) saturate(1.4);opacity:.9}"
+    "mask-image:radial-gradient(ellipse 60% 55% at 60% 45%,#000 10%,transparent 80%);animation:breathe 16s ease-in-out infinite}"
+    "@keyframes breathe{0%,100%{opacity:.18}50%{opacity:.5}}"
+    ".mapart .stars .glint{-webkit-mask-image:linear-gradient(120deg,transparent 40%,#000 50%,transparent 60%);"
+    "mask-image:linear-gradient(120deg,transparent 40%,#000 50%,transparent 60%);opacity:.55;"
+    "-webkit-mask-size:300% 300%;mask-size:300% 300%;animation:glint 18s ease-in-out infinite}"
+    ".mapart .stars .glow,.cardstars .stars .glow{display:none}"
     "@keyframes glint{0%{-webkit-mask-position:100% 100%;mask-position:100% 100%}"
     "100%{-webkit-mask-position:0% 0%;mask-position:0% 0%}}"
-    ".mapart .twinkles b{position:absolute;color:#2FD9A8;text-shadow:0 0 8px rgba(47,217,168,.8);font-size:13px;transform:translate(-50%,-50%);font-weight:400;"
+    ".mapart .twinkles b{position:absolute;color:#2FD9A8;text-shadow:0 0 3px rgba(47,217,168,.5);font-size:13px;transform:translate(-50%,-50%);font-weight:400;"
     "pointer-events:none;animation:twinkle 4s ease-in-out infinite;opacity:0}"
     "@keyframes twinkle{0%,100%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(0)}"
     "35%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(45deg)}"
@@ -1852,11 +1981,12 @@ def map_html() -> str:
             f'{stars}<div class="goal" style="left:{TRAIL_X}px;top:{TOP_Y - 28}px">Your page, live</div>'
             f'<div class="hero">'
             f'<h1>{stairs_html()}'
-            f'<div class="hb"><img class="p0" src="{sprite_uri("guy16")}" alt=""><img class="p1" src="{sprite_uri("wave16")}" alt="">'
-            f'<img class="p2" src="{sprite_uri("scope16")}" alt=""></div>'
+            f'<div class="hb"><img class="p0" src="{sprite_uri("guy20")}" alt=""><img class="p1" src="{sprite_uri("wave20a")}" alt="">'
+            f'<img class="p2" src="{sprite_uri("sit20")}" alt=""><img class="p3" src="{sprite_uri("wave20b")}" alt=""></div>'
+            f'{ladder_html()}'
             f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
-            + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 17)) +
+            + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 31)) +
             f'{LETTERS}<span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'
             f'<p>Seven short missions, from something that annoys you to a page you can show people. '
             f'Click a stop to begin.</p>'
@@ -2015,19 +2145,19 @@ st.html("""<style>
 .cardstars .stars, .cardstars .twinkles { position:absolute; inset:0; }
 /* a halo: clear right behind the card, stars around it, fading out towards the screen edges */
 .cardstars .stars, .cardstars .twinkles {
-  -webkit-mask-image: radial-gradient(ellipse 62% 64% at 47% 56%, transparent 34%, #000 52%, #000 66%, transparent 92%);
-  mask-image: radial-gradient(ellipse 62% 64% at 47% 56%, transparent 34%, #000 52%, #000 66%, transparent 92%); }
+  -webkit-mask-image: radial-gradient(ellipse 44% 58% at 50% 55%, #000 62%, rgba(0,0,0,.35) 82%, transparent 100%);
+  mask-image: radial-gradient(ellipse 44% 58% at 50% 55%, #000 62%, rgba(0,0,0,.35) 82%, transparent 100%); }
 .cardstars .stars i { position:absolute; inset:0; background-repeat:repeat; background-size:18px 18px; }
-.cardstars .stars .tint { animation: breathe 6s ease-in-out infinite; }
+.cardstars .stars .tint { animation: breathe 16s ease-in-out infinite; }
+.cardstars .stars .base { opacity:.7; }
 .cardstars .stars .glint, .cardstars .stars .glow {
-  -webkit-mask-image: linear-gradient(120deg, transparent 30%, #000 50%, transparent 70%);
-  mask-image: linear-gradient(120deg, transparent 30%, #000 50%, transparent 70%);
-  -webkit-mask-size:300% 300%; mask-size:300% 300%; animation: glint 7s ease-in-out infinite; }
-.cardstars .stars .glow { filter: blur(3px) saturate(1.4); opacity:.9; }
-.cardstars .twinkles b { position:absolute; color:#2FD9A8; text-shadow:0 0 8px rgba(47,217,168,.8); opacity:0;
+  -webkit-mask-image: linear-gradient(120deg, transparent 40%, #000 50%, transparent 60%);
+  mask-image: linear-gradient(120deg, transparent 40%, #000 50%, transparent 60%);
+  -webkit-mask-size:300% 300%; mask-size:300% 300%; animation: glint 18s ease-in-out infinite; opacity:.45; }
+.cardstars .twinkles b { position:absolute; color:#2FD9A8; text-shadow:0 0 3px rgba(47,217,168,.5); opacity:0;
   transform:translate(-50%,-50%); animation: twinkle 4s ease-in-out infinite; }
 .st-key-card, .st-key-rail, .st-key-nav, [class*="st-key-chip"] { position:relative; z-index:2; }
-.st-key-banner, .st-key-top { position:relative; z-index:3; }
+.st-key-banner, .st-key-top { position:relative; z-index:1000; transform:translateZ(0); }
 </style>""")
 
 _, left, right = st.columns([1.3, 4.4, 1.3], gap="medium")
