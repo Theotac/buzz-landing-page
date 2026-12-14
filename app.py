@@ -140,6 +140,18 @@ PACKS = [
                    "No money needed", "Less waste, more style", "Safe local meetups"]),
 ]
 MOTIVES = ["Saving time", "Saving money", "Having fun", "Feeling confident"]
+MOTIVE_ICONS = ["⏱️", "💰", "🎉", "💪"]
+# Picture for each problem, its audiences and its benefits (same order as in PACKS).
+AREA_BG = {"School": "#E8EEFF", "Friends": "#FFF0DE", "Food": "#FFE9E5", "Focus": "#EEE9FF",
+           "Sport": "#E3F6EA", "Planet": "#EAF5DF"}
+ICONS = [
+    dict(p="📚", who=["🎒", "👨‍👩‍👧", "🧑‍🏫"], b=["🗓️", "🔔", "🔗", "🧩", "🤝", "🎓"]),
+    dict(p="💬", who=["🍕", "🏀", "🏡"], b=["🗳️", "✅", "⏰", "💬", "🧾", "🚪"]),
+    dict(p="🍳", who=["🧑‍🍳", "👩‍👧", "💸"], b=["📸", "⚡", "♻️", "🎬", "🛒", "⭐"]),
+    dict(p="📱", who=["📖", "🎮", "📵"], b=["⏳", "🚫", "📊", "🔥", "🎁", "💻"]),
+    dict(p="⚽", who=["🧭", "🏸", "🏟️"], b=["📍", "🎯", "💬", "🎾", "🛡️", "🆓"]),
+    dict(p="👕", who=["🛍️", "🪙", "🌍"], b=["🔄", "👗", "📈", "🤝", "🌱", "📍"]),
+]
 
 DEFAULTS = {
     "style": None, "pack": None, "problem": "", "who": "", "motive": None,
@@ -163,12 +175,14 @@ ss.setdefault("reached", 0)
 ss.setdefault("visited", set())
 ss.setdefault("passed", set())  # steps the student continued past
 ss.setdefault("fly_from", None)  # set for one run while the rocket flies between stops
-ss.setdefault("view", "map")  # "map" (overview) or "card" (one exercise)
+ss.setdefault("view", "map")
+ss.setdefault("dir", "f")  # which way the last step change went, for the slide  # "map" (overview) or "card" (one exercise)
 for k, v in DEFAULTS.items():
     ss[k] = ss[k] if k in ss else v
 
 
 def go(delta: int) -> None:
+    ss.dir = "f" if delta > 0 else "b"
     ss.visited.add(ss.step)
     if delta > 0:
         ss.passed.add(ss.step)
@@ -180,6 +194,7 @@ def jump(i: int) -> None:
     if ss.view == "card":
         ss.visited.add(ss.step)
     # On the overview, clicking another stop first flies the rocket there, then opens it.
+    ss.dir = "f" if i >= ss.step else "b"
     if ss.view == "map" and i != ss.step:
         ss.fly_from = ss.step
     else:
@@ -510,6 +525,51 @@ st.html(f"""
   transition: transform .5s ease; transform-origin:top center; }}
 [class*="st-key-tile_insp"]:has(button:hover) .wview.shot img {{ transform:scale(1.04); }}
 
+.vis {{ border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:30px; }}
+.cap:not(.wrap) b {{ white-space:nowrap; flex:none; }}
+.cap.wrap {{ display:block; min-height:36px; }}
+.cap.wrap b {{ display:block; line-height:1.3; font-weight:600; }}
+.cap span {{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-left:10px; }}
+.tt.row {{ display:flex; align-items:center; gap:8px; font-size:14px; padding-right:0; }}
+.tt .em {{ font-size:18px; }}
+.tile.still {{ cursor:default; }}
+.chat {{ padding:16px 18px 14px; display:flex; flex-direction:column; gap:10px; }}
+.bubble {{ align-self:flex-end; max-width:92%; background:#F2F0EC; border-radius:16px 16px 4px 16px; padding:12px 16px;
+  font-size:13px; line-height:1.5; color:#2E2B26; white-space:pre-wrap; }}
+.bubble mark {{ background:#DDF4E9; color:{NAVY}; border-radius:4px; padding:0 3px; }}
+.typing {{ display:flex; gap:4px; padding:4px 2px; }}
+.typing i {{ width:6px; height:6px; border-radius:50%; background:#C9C5BD; display:block; animation: blink 1.2s infinite; }}
+.typing i:nth-child(2) {{ animation-delay:.2s; }} .typing i:nth-child(3) {{ animation-delay:.4s; }}
+@keyframes blink {{ 0%,80%,100% {{ opacity:.3; }} 40% {{ opacity:1; }} }}
+.st-key-pane0f {{ animation: inf0 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf0 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane0b {{ animation: inb0 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb0 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane1f {{ animation: inf1 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf1 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane1b {{ animation: inb1 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb1 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane2f {{ animation: inf2 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf2 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane2b {{ animation: inb2 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb2 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane3f {{ animation: inf3 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf3 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane3b {{ animation: inb3 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb3 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane4f {{ animation: inf4 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf4 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane4b {{ animation: inb4 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb4 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane5f {{ animation: inf5 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf5 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane5b {{ animation: inb5 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb5 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane6f {{ animation: inf6 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf6 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane6b {{ animation: inb6 .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb6 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+
 /* small bits */
 .headline-preview {{ margin:.8rem 0 0 1.8rem; padding:18px 22px; border-radius:16px; background:#FAF9F7;
   border:1px dashed #E2DED6; font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:28px; line-height:1.15; }}
@@ -606,52 +666,81 @@ def step_inspire() -> None:
             tile("insp", i, inner, ss.style == name, pick_style, cls="wt")
 
 
+def vis(icon: str, bg: str, h: int) -> str:
+    return f'<div class="vis" style="background:{bg};height:{h}px">{icon}</div>'
+
+
+def cap(left: str, right: str = "", wrap: bool = False) -> str:
+    r = f"<span>{right}</span>" if right else ""
+    return f'<div class="cap{" wrap" if wrap else ""}"><b>{left}</b>{r}</div>'
+
+
+def pack_i() -> int:
+    return ss.pack if ss.pack is not None else 0
+
+
+def area_bg() -> str:
+    return AREA_BG[pack()["area"]]
+
+
+def pick_motive(i: int) -> None:
+    ss.motive = MOTIVES[i]
+
+
 def step_spark() -> None:
     for i, col in grid(len(PACKS), 3):
         pk = PACKS[i]
         with col:
-            tile("spark", i, f'<div class="tk">{pk["area"]}</div><div class="tt">{pk["short"]}</div>',
-                 ss.problem == pk["problem"], pick_problem, cls="prob")
-    st.text_input("problem", key="problem", label_visibility="collapsed",
-                  placeholder="Or write your own…")
+            tile("spark", i, vis(ICONS[i]["p"], AREA_BG[pk["area"]], 62) + cap(pk["short"]),
+                 ss.problem == pk["problem"], pick_problem, cls="wt")
+    st.text_input("problem", key="problem", label_visibility="collapsed", placeholder="Or write your own…")
 
 
 def step_audience() -> None:
-    cols = st.columns(3, gap="small")
-    for i, w in enumerate(pack()["who"]):
-        with cols[i]:
-            tile("who", i, f'<div class="tt">{w}</div>', ss.who == w, pick_who, cls="prob")
+    ic = ICONS[pack_i()]["who"]
+    for i, col in grid(3, 3):
+        w = pack()["who"][i]
+        with col:
+            tile("who", i, vis(ic[i], area_bg(), 58) + cap(w, wrap=True), ss.who == w, pick_who, cls="wt")
     st.text_input("who", key="who", label_visibility="collapsed", placeholder="Or describe them yourself…")
     label("They want")
-    st.pills("motive", MOTIVES, key="motive", label_visibility="collapsed")
+    for i, col in grid(4, 4):
+        with col:
+            tile("motive", i, f'<div class="tt row"><span class="em">{MOTIVE_ICONS[i]}</span>{MOTIVES[i]}</div>',
+                 ss.motive == MOTIVES[i], pick_motive, cls="sm")
 
 
 def step_promise() -> None:
+    t = STYLES[val("style")]
     label("Name")
     cols = st.columns([1, 1, 1, 1.6], gap="small", vertical_alignment="center")
     for i, n in enumerate(pack()["names"]):
         with cols[i]:
-            tile("name", i, f'<div class="tt">{n}</div>', ss.name == n, pick_name, cls="sm")
+            tile("name", i, f'<div class="tt" style="font-family:{t["head"]};font-weight:{max(t["hw"], 600)};'
+                            f'font-size:17px">{html.escape(n)}</div>', ss.name == n, pick_name, cls="sm")
     with cols[3]:
         st.text_input("name", key="name", label_visibility="collapsed", placeholder="Or your own…")
     label("Headline")
-    cols = st.columns(3, gap="small")
-    for i, (h, sub) in enumerate(pack()["heads"]):
-        with cols[i]:
-            tile("head", i, f'<div class="tt">{h}</div><div class="ts">{sub}</div>',
-                 ss.headline == h, pick_head, cls="head")
+    nm = val("name")
+    slug = re.sub(r"[^a-z0-9]", "", str(nm).lower()) or "yourpage"
+    for i, col in grid(3, 3):
+        h, sub = pack()["heads"][i]
+        page = site_html(val("style"), nm, h, sub, feats())
+        with col:
+            tile("head", i, window(f"{slug}.com", page, .235, 92, t["bg"]) + cap(f"Pitch {i + 1}", sub),
+                 ss.headline == h, pick_head, cls="wt")
     st.text_input("headline", key="headline", label_visibility="collapsed",
                   placeholder="Or write your own headline…")
 
 
 def step_proof() -> None:
     label(f"{len(ss.benefits)} of 3 picked")
-    bs = pack()["benefits"]
+    bs, ic = pack()["benefits"], ICONS[pack_i()]["b"]
     for i, col in grid(len(bs), 3):
         b = bs[i]
         on = b in ss.benefits
         with col:
-            tile("proof", i, f'<div class="tt">{b}</div>', on, toggle_benefit, cls="prob",
+            tile("proof", i, vis(ic[i], "#F5F3EF", 50) + cap(b, wrap=True), on, toggle_benefit, cls="wt",
                  badge=str(ss.benefits.index(b) + 1) if on else "")
 
 
@@ -671,7 +760,10 @@ def build_prompt() -> str:
 
 
 def step_prompt() -> None:
-    st.html(f'<div class="prompt">{build_prompt()}</div>')
+    chat = (f'<div class="chat"><div class="bubble">{build_prompt()}</div>'
+            f'<div class="typing"><i></i><i></i><i></i></div></div>')
+    st.html(f'<div class="tile wt still">{window("Your AI assistant", chat, 1, None, "#FFFFFF")}'
+            f'{cap("Your brief", "Paste it into any AI tool")}</div>')
 
 
 def landing_html() -> str:
@@ -682,7 +774,9 @@ def landing_html() -> str:
 
 
 def step_launch() -> None:
-    st.html(landing_html())
+    style = val("style")
+    st.html(f'<div class="tile wt still">{landing_html()}'
+            f'{cap(html.escape(str(val("name"))), f"{style} style · like {STYLES[style]['ref']}")}</div>')
 
 
 BODIES = [step_inspire, step_spark, step_audience, step_promise, step_proof, step_prompt, step_launch]
@@ -862,9 +956,10 @@ with left:
         # Invisible button covering the whole card: a click on empty space goes to the next step.
         if ss.step < len(STEPS) - 1:
             st.button("Next", key="cardnext", on_click=go, args=(1,))
-        st.html(f'<div class="title">{step["title"]}</div>')
-
-        BODIES[ss.step]()
+        # A fresh pane per step (and direction) so its slide-in plays on every change.
+        with st.container(key=f"pane{ss.step}{ss.dir}"):
+            st.html(f'<div class="title">{step["title"]}</div>')
+            BODIES[ss.step]()
 
         st.html('<div style="height:.6rem"></div>')
         with st.container(horizontal=True, vertical_alignment="center", gap="small", key="nav"):
