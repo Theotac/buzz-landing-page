@@ -267,6 +267,25 @@ def load_progress() -> None:
         ss.chat_t = d["chat_t"]
 
 
+def local_now() -> datetime:
+    """Now, in the visitor's own time zone (their browser tells Streamlit), not the server's."""
+    from datetime import timedelta, timezone
+    from zoneinfo import ZoneInfo
+    try:
+        tz = st.context.timezone
+        if tz:
+            return datetime.now(ZoneInfo(tz))
+    except Exception:
+        pass
+    try:
+        off = st.context.timezone_offset            # minutes behind UTC, as the browser reports it
+        if off is not None:
+            return datetime.now(timezone(timedelta(minutes=-off)))
+    except Exception:
+        pass
+    return datetime.now()
+
+
 def save_progress() -> None:
     d = {"step": ss.step, "reached": ss.reached, "view": ss.view, "visited": sorted(ss.visited),
          "passed": sorted(ss.passed), "log": {str(k): v for k, v in ss.log.items()}, "qi": {str(k): v for k, v in ss.qi.items()},
@@ -1568,7 +1587,7 @@ def phone(i: int) -> None:
             else:
                 out.append('<div class="rcpt"><span class="r on">Read</span></div>')
     done = chat_done(i)
-    now = datetime.now().strftime("%-H:%M")                # this computer's clock, like the real status bar
+    now = local_now().strftime("%-H:%M")                   # the visitor's own clock, like the real status bar
     ss.setdefault("chat_t", now)                           # when the chat started
     with st.container(key="phone"):
         st.html(f'<style>{"".join(css)}</style>'
