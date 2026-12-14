@@ -47,7 +47,7 @@ STOPS = [(TRAIL_X + 44 + STOP_W // 2 if i % 2 == 0 else TRAIL_X - 44 - STOP_W //
 
 FLY_S = 0.9  # seconds the rocket takes to fly between stops on the overview
 CHIP_H = 44
-RR_W, RR_H = 52, 31  # the small rocket on the exercise screen's connector
+RR_W, RR_H = 38, 23  # the small rocket on the exercise screen's connector
 CHIP_W = 172
 CHIP_Y = [28 + i * (CARD_H - 56 - CHIP_H) / (len(STEPS) - 1) for i in range(len(STEPS))]
 
@@ -215,6 +215,7 @@ ss.setdefault("passed", set())  # steps the student continued past
 ss.setdefault("fly_from", None)  # set for one run while the rocket flies between stops
 ss.setdefault("view", "map")
 ss.setdefault("dir", "f")
+ss.setdefault("rail_from", None)  # step the rail rocket glides from, for one run
 ss.setdefault("quiz", {})   # step -> indices tapped in its practice task, in order
 ss.setdefault("phase", {})  # step -> "p" (practice) or "a" (apply)  # which way the last step change went, for the slide  # "map" (overview) or "card" (one exercise)
 for k, v in DEFAULTS.items():
@@ -256,7 +257,9 @@ def go(delta: int) -> None:
     ss.visited.add(ss.step)
     if delta > 0:
         ss.passed.add(ss.step)
-    ss.step = max(0, min(len(STEPS) - 1, ss.step + delta))
+    new = max(0, min(len(STEPS) - 1, ss.step + delta))
+    ss.rail_from = ss.step if new != ss.step else None
+    ss.step = new
     ss.reached = max(ss.reached, ss.step)
 
 
@@ -269,6 +272,7 @@ def jump(i: int) -> None:
         ss.fly_from = ss.step
     else:
         ss.view = "card"
+    ss.rail_from = ss.step if (ss.view == "card" and i != ss.step) else None
     ss.step = i
     ss.reached = max(ss.reached, i)
 
@@ -449,7 +453,7 @@ st.html(f"""
 .rail .dot {{ position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#3FBF87;
   box-shadow:0 0 0 4px rgba(110,211,166,.28); }}
 .rail .rr {{ position:absolute; right:{CHIP_W + 6 + 4}px; width:{RR_W}px; height:{RR_H}px; margin-top:-{RR_H // 2}px;
-  background-size:100% 100%; animation: cruise 2.4s ease-in-out infinite; }}
+  background-size:100% 100%; opacity:.9; }}
 @keyframes cruise {{ 0%,100% {{ transform:translateX(0); }} 50% {{ transform:translateX(3px); }} }}
 .chip.active .s {{ color:{MINT}; font-size:13px; }}
 .chip {{
@@ -629,34 +633,46 @@ st.html(f"""
 .typing i {{ width:6px; height:6px; border-radius:50%; background:#C9C5BD; display:block; animation: blink 1.2s infinite; }}
 .typing i:nth-child(2) {{ animation-delay:.2s; }} .typing i:nth-child(3) {{ animation-delay:.4s; }}
 @keyframes blink {{ 0%,80%,100% {{ opacity:.3; }} 40% {{ opacity:1; }} }}
-.st-key-pane0f {{ animation: inf0 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf0 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane0b {{ animation: inb0 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb0 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane1f {{ animation: inf1 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf1 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane1b {{ animation: inb1 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb1 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane2f {{ animation: inf2 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf2 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane2b {{ animation: inb2 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb2 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane3f {{ animation: inf3 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf3 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane3b {{ animation: inb3 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb3 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane4f {{ animation: inf4 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf4 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane4b {{ animation: inb4 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb4 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane5f {{ animation: inf5 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf5 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane5b {{ animation: inb5 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb5 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane6f {{ animation: inf6 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf6 {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane6b {{ animation: inb6 .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb6 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane0f {{ animation: inf0 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf0 {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane0b {{ animation: inb0 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb0 {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane1f {{ animation: inf1 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf1 {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane1b {{ animation: inb1 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb1 {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane2f {{ animation: inf2 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf2 {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane2b {{ animation: inb2 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb2 {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane3f {{ animation: inf3 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf3 {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane3b {{ animation: inb3 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb3 {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane4f {{ animation: inf4 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf4 {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane4b {{ animation: inb4 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb4 {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane5f {{ animation: inf5 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf5 {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane5b {{ animation: inb5 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb5 {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane6f {{ animation: inf6 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf6 {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane6b {{ animation: inb6 .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb6 {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+
+/* step change: rows arrive one after another */
+[class*="st-key-pane"] > div {{ animation: rowin .8s cubic-bezier(.22,.61,.36,1) both; }}
+[class*="st-key-pane"] > div:nth-child(2) {{ animation-delay:.08s; }}
+[class*="st-key-pane"] > div:nth-child(3) {{ animation-delay:.16s; }}
+[class*="st-key-pane"] > div:nth-child(4) {{ animation-delay:.24s; }}
+[class*="st-key-pane"] > div:nth-child(n+5) {{ animation-delay:.3s; }}
+@keyframes rowin {{ from {{ opacity:0; transform:translateY(8px); }} to {{ opacity:1; transform:none; }} }}
+.rail .rr.fly {{ animation: railfly 1s cubic-bezier(.45,0,.2,1) both; }}
+@keyframes railfly {{ from {{ transform:translateY(var(--dy)); }} to {{ transform:none; }} }}
+.rail .wire.fade {{ animation: wirein .9s .35s ease both; }}
+@keyframes wirein {{ from {{ opacity:0; }} to {{ opacity:1; }} }}
 
 /* practice tasks */
 .phases {{ display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:#B5B0A6; margin-bottom:-.5rem; }}
@@ -684,62 +700,62 @@ st.html(f"""
 .score b {{ color:{NAVY}; }}
 .score span {{ padding:3px 10px; border-radius:999px; background:#F1EFEA; color:#A39E94; font-weight:600; font-size:12px; }}
 .score span.won {{ background:#E8F8F0; color:{MINT_DARK}; }}
-.st-key-pane0pf {{ animation: inf0p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf0p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane0pb {{ animation: inb0p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb0p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane0af {{ animation: inf0a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf0a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane0ab {{ animation: inb0a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb0a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane1pf {{ animation: inf1p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf1p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane1pb {{ animation: inb1p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb1p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane1af {{ animation: inf1a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf1a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane1ab {{ animation: inb1a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb1a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane2pf {{ animation: inf2p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf2p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane2pb {{ animation: inb2p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb2p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane2af {{ animation: inf2a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf2a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane2ab {{ animation: inb2a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb2a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane3pf {{ animation: inf3p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf3p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane3pb {{ animation: inb3p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb3p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane3af {{ animation: inf3a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf3a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane3ab {{ animation: inb3a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb3a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane4pf {{ animation: inf4p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf4p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane4pb {{ animation: inb4p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb4p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane4af {{ animation: inf4a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf4a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane4ab {{ animation: inb4a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb4a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane5pf {{ animation: inf5p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf5p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane5pb {{ animation: inb5p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb5p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane5af {{ animation: inf5a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf5a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane5ab {{ animation: inb5a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb5a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane6pf {{ animation: inf6p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf6p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane6pb {{ animation: inb6p .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb6p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane6af {{ animation: inf6a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inf6a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
-.st-key-pane6ab {{ animation: inb6a .5s cubic-bezier(.2,.8,.2,1) both; }}
-@keyframes inb6a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane0pf {{ animation: inf0p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf0p {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane0pb {{ animation: inb0p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb0p {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane0af {{ animation: inf0a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf0a {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane0ab {{ animation: inb0a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb0a {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane1pf {{ animation: inf1p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf1p {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane1pb {{ animation: inb1p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb1p {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane1af {{ animation: inf1a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf1a {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane1ab {{ animation: inb1a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb1a {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane2pf {{ animation: inf2p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf2p {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane2pb {{ animation: inb2p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb2p {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane2af {{ animation: inf2a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf2a {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane2ab {{ animation: inb2a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb2a {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane3pf {{ animation: inf3p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf3p {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane3pb {{ animation: inb3p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb3p {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane3af {{ animation: inf3a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf3a {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane3ab {{ animation: inb3a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb3a {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane4pf {{ animation: inf4p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf4p {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane4pb {{ animation: inb4p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb4p {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane4af {{ animation: inf4a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf4a {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane4ab {{ animation: inb4a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb4a {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane5pf {{ animation: inf5p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf5p {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane5pb {{ animation: inb5p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb5p {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane5af {{ animation: inf5a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf5a {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane5ab {{ animation: inb5a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb5a {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane6pf {{ animation: inf6p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf6p {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane6pb {{ animation: inb6p .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb6p {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane6af {{ animation: inf6a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inf6a {{ from {{ opacity:0; transform:translateX(22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
+.st-key-pane6ab {{ animation: inb6a .9s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes inb6a {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
 
 /* small bits */
 .headline-preview {{ margin:.8rem 0 0 1.8rem; padding:18px 22px; border-radius:16px; background:#FAF9F7;
@@ -1029,11 +1045,13 @@ def rail_html(active: int) -> str:
            f"stroke-opacity='.28' stroke-width='9' stroke-linecap='round' vector-effect='non-scaling-stroke'/>"
            f"<path d='M0,{y0:.0f} C55,{y0:.0f} 45,{y1:.0f} 100,{y1:.0f}' fill='none' stroke='#3FBF87' "
            f"stroke-width='3.5' stroke-dasharray='12 8' stroke-linecap='round' vector-effect='non-scaling-stroke'>"
-           f"<animate attributeName='stroke-dashoffset' from='40' to='0' dur='1.4s' repeatCount='indefinite'/></path></svg>")
+           f"<animate attributeName='stroke-dashoffset' from='40' to='0' dur='3.5s' repeatCount='indefinite'/></path></svg>")
     uri = "data:image/svg+xml;utf8," + raw.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
-    svg = (f'<div class="wire" style="background-image:url(&quot;{uri}&quot;)"></div>'
+    moved = ss.rail_from is not None and ss.rail_from != active
+    fly = f' fly" style="--dy:{ys[ss.rail_from] - ys[active]:.0f}px;' if moved else '" style="'
+    svg = (f'<div class="wire{" fade" if moved else ""}" style="background-image:url(&quot;{uri}&quot;)"></div>'
            f'<div class="dot" style="left:0;top:{y0:.0f}px"></div>'
-           f'<div class="rr" style="top:{y1:.0f}px;background-image:url(&quot;{svg_uri(ROCKET_RIGHT)}&quot;)"></div>')
+           f'<div class="rr{fly}top:{y1:.0f}px;background-image:url(&quot;{svg_uri(ROCKET_RIGHT)}&quot;)"></div>')
 
     done = sum(is_done(i) for i in range(n))
     pct = round(100 * done / n)
@@ -1198,3 +1216,6 @@ with right:
         # Invisible buttons laid exactly over each small card, so the cards are clickable.
         for i, s_ in enumerate(STEPS):
             st.button(s_["name"], key=f"chip{i}", on_click=jump, args=(i,))
+
+# The rail glide plays once per step change, not again on the next click inside the card.
+ss.rail_from = None
