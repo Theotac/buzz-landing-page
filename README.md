@@ -8,10 +8,12 @@ iMessage-style chat and their landing page builds itself next to it.
 
 ```
 pip install -r requirements.txt
-streamlit run app.py
+streamlit run app.py --server.port 8517
 ```
 
-Then open http://localhost:8501.
+Then open http://localhost:8517.
+
+Or use the live version: https://learneaiwithbuzz.streamlit.app
 
 ## Files
 
