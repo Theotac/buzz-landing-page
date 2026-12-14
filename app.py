@@ -466,6 +466,7 @@ def answer(i: int, t: str) -> None:
         return
     log, qi = chat_log(i), ss.qi.get(i, 0)
     q = CHAT[i][qi]
+    ss.fresh = (i, len(log))                 # from here on, messages play in slowly, like a real chat
     log.append(("me", t))
     nudge = None if (i, qi) in ss.nudged else q["check"](t)
     if nudge:
@@ -1138,11 +1139,11 @@ def step_prompt() -> None:
             f'{cap("Your brief", "Paste it into any AI tool")}</div>')
 
 
-def landing_html() -> str:
+def landing_html(zoom: float = .65) -> str:
     style = val("style")
     slug = re.sub(r"[^a-z0-9]", "", str(val("name")).lower()) or "yourpage"
     return window(f"{slug}.com", site_html(style, val("name"), val("headline"), val("sub"), feats(), w=1100),
-                  .65, None, STYLES[style]["bg"])
+                  zoom, None, STYLES[style]["bg"])
 
 
 def step_launch() -> None:
@@ -1155,25 +1156,78 @@ def step_launch() -> None:
 
 
 
-def chat_ui(i: int, h: int) -> None:
-    """The conversation so far, then the answer box with the pixel buddy hopping on top of it."""
+SIGNAL = ("<svg viewBox='0 0 18 11' width='17' height='11'><rect x='0' y='7' width='3' height='4' rx='1'/>"
+          "<rect x='5' y='5' width='3' height='6' rx='1'/><rect x='10' y='2.5' width='3' height='8.5' rx='1'/>"
+          "<rect x='15' y='0' width='3' height='11' rx='1'/></svg>")
+WIFI = ("<svg viewBox='0 0 16 12' width='15' height='11'><path d='M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0Z'/>"
+        "<path d='M3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.4 1.4a4.5 4.5 0 0 0-6.4 0Z'/>"
+        "<path d='M1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0Z'/></svg>")
+BATT = ("<svg viewBox='0 0 27 13' width='25' height='12'><rect x='.5' y='.5' width='22' height='12' rx='3.5' "
+        "fill='none' stroke='currentColor' opacity='.4'/><rect x='2.5' y='2.5' width='18' height='8' rx='2'/>"
+        "<path d='M24.5 4.5v4a2 2 0 0 0 0-4Z' opacity='.45'/></svg>")
+
+
+def phone(i: int) -> None:
+    """The conversation on an iPhone in Messages. New messages play in at a human pace: the student's bubble goes
+    up, gets read, Cosmo types for a moment, then answers."""
     msgs = chat_log(i)
-    n = len(msgs)
-    bubbles = "".join(
-        f'<div class="m {r}{" new" if k >= n - 2 else ""}" style="animation-delay:{.15 if (k == n - 1 and r == "bot" and n > 1) else 0}s">'
-        f'{html.escape(t)}</div>' for k, (r, t) in enumerate(msgs))
-    st.html(f'<div class="log" style="height:{h}px"><div class="inner">{bubbles}</div></div>')
+    fresh = ss.pop("fresh", None)
+    start = fresh[1] if fresh and fresh[0] == i else len(msgs)
+    css, out, T = [], [], 0.0
+    last_me = max((k for k, (r, _) in enumerate(msgs) if r == "me"), default=-1)
+    for k, (r, t) in enumerate(msgs):
+        tail = " tail" if k == len(msgs) - 1 or msgs[k + 1][0] != r else ""
+        cls = f"m {r}{tail}"
+        if k >= start:
+            if r == "me":
+                css.append(f".pm{k}{{animation:pin .4s cubic-bezier(.2,.8,.3,1.15) {T:.2f}s both}}")
+                T += 1.6                                   # delivered... read...
+            else:
+                typ = min(3.8, 2.3 + len(t) / 50)          # he reads, then types for a while
+                tot = T + typ
+                css.append(f".pt{k}{{animation:tdots{k} {tot:.2f}s linear both}}"
+                           f"@keyframes tdots{k}{{0%,{T / tot * 100:.1f}%{{max-height:0;opacity:0;margin:0;padding:0}}"
+                           f"{(T + .25) / tot * 100:.1f}%,99.5%{{max-height:44px;opacity:1;padding:11px 13px;margin:0 0 7px}}"
+                           f"100%{{max-height:0;opacity:0;margin:0;padding-top:0;padding-bottom:0}}}}"
+                           f".pm{k}{{animation:pin .4s cubic-bezier(.2,.8,.3,1.15) {tot:.2f}s both}}")
+                out.append(f'<div class="m bot typing pt{k}"><i></i><i></i><i></i></div>')
+                T = tot + 1.0
+            cls += f" pm{k}"
+        out.append(f'<div class="{cls}">{html.escape(t)}</div>')
+        if k == last_me:
+            if k >= start:
+                out.append(f'<div class="rcpt"><span class="d" style="animation-delay:{T - 1.6 + .4:.2f}s">Delivered</span>'
+                           f'<span class="r" style="animation-delay:{T - 1.6 + 1.35:.2f}s">Read</span></div>')
+            else:
+                out.append('<div class="rcpt"><span class="r on">Read</span></div>')
     done = chat_done(i)
-    with st.container(key="ask"):
-        st.html(f'<div class="buddy{" happy" if done else ""}"><img src="{sprite_uri("guy")}" alt="">'
-                f'<i class="shade"></i></div>')
-        st.chat_input("All done. Hit Continue." if done else "Type your answer…", key=f"ci{i}",
-                      on_submit=submit, disabled=done)
+    with st.container(key="phone"):
+        st.html(f'<style>{"".join(css)}</style>'
+                f'<div class="sbar"><b>9:41</b><span>{SIGNAL}{WIFI}{BATT}</span></div>'
+                f'<div class="phead"><span class="back">‹</span><div class="av"><img src="{sprite_uri("guy")}" alt=""></div>'
+                f'<div class="who">Cosmo <span>›</span></div></div>'
+                f'<div class="plog"><div class="inner"><div class="day">Today 9:41</div>{"".join(out)}</div></div>')
+        with st.container(key="ask"):
+            st.html(f'<div class="buddy{" happy" if done else ""}"><img src="{sprite_uri("guy")}" alt="">'
+                    f'<i class="shade"></i></div>')
+            st.chat_input("All done. Hit Continue." if done else "iMessage", key=f"ci{i}",
+                          on_submit=submit, disabled=done)
 
 
-def chat_inspire() -> None:
+def draft_html() -> str:
+    """The student's page as it stands: their own words where they have them, grey placeholders where not."""
+    style = val("style")
+    name = ss.get("name") or "Your page"
+    head = ss.get("headline") or "Your headline will go here."
+    sub = ss.get("sub") or "One line on what it does."
+    fts = (list(ss.benefits) + ["First reason", "Second reason", "Third reason"])[:3]
+    slug = re.sub(r"[^a-z0-9]", "", name.lower()) or "yourpage"
+    return window(f"{slug}.com", site_html(style, name, head, sub, fts, w=1100), .42, None, STYLES[style]["bg"])
+
+
+def left_inspire() -> None:
     names = list(STYLES)
-    for i, col in grid(len(names), 4):
+    for i, col in grid(len(names), 2):
         name, t = names[i], STYLES[names[i]]
         inner = (f'<div class="win"><div class="wbar"><i></i><i></i><i></i></div>'
                  f'<div class="wview shot sm"><img src="{inspo_src(t["ref"])}" alt="{t["ref"]}"></div></div>'
@@ -1181,22 +1235,22 @@ def chat_inspire() -> None:
                  f'<a href="https://{t["ref"]}" target="_blank" rel="noopener">{t["ref"]} ↗</a></div>')
         with col:
             tile("insp", i, inner, ss.style == name, pick_style, cls="wt")
-    chat_ui(0, 88)
 
 
-def chat_prompt() -> None:
+def left_draft() -> None:
+    st.html(f'<div class="sofar">Your page so far</div><div class="tile wt still draft">{draft_html()}</div>')
+
+
+def left_prompt() -> None:
     st.html(f'<div class="brief">{build_prompt()}</div>')
-    chat_ui(5, 72)
 
 
-def chat_launch() -> None:
-    style = val("style")
-    st.html(f'<div class="tile wt still mini">{landing_html()}</div>')
-    chat_ui(6, 72)
+def left_launch() -> None:
+    st.html(f'<div class="tile wt still draft">{landing_html(.42)}</div>')
 
 
-BODIES = [chat_inspire, lambda: chat_ui(1, 260), lambda: chat_ui(2, 260), lambda: chat_ui(3, 260),
-          lambda: chat_ui(4, 260), chat_prompt, chat_launch]
+LEFTS = [left_inspire, left_draft, left_draft, left_draft, left_draft, left_prompt, left_launch]
+
 
 
 # --------------------------------------------------------------------------- #
@@ -2042,6 +2096,80 @@ st.html("""<style>
 .log .m.new { animation: msgin .45s cubic-bezier(.2,.8,.3,1.2) both; }
 @keyframes msgin { from { opacity:0; transform:translateY(10px) scale(.96); } to { opacity:1; transform:none; } }
 
+/* ---- the iPhone: Messages with Cosmo ---- */
+.st-key-phone { position:relative; width:282px !important; height:562px; margin:-14px 0 0 auto; flex:none !important;
+  box-sizing:border-box; background:#FFFFFF; border:10px solid #121316; border-radius:48px; overflow:hidden;
+  box-shadow: 0 0 0 1.5px #3A3C42, 0 2px 4px rgba(20,27,52,.10), 0 18px 40px rgba(20,27,52,.16), 0 40px 80px rgba(20,27,52,.12);
+  gap:0 !important; display:flex; flex-direction:column; }
+.st-key-phone::before { content:""; position:absolute; top:9px; left:50%; transform:translateX(-50%); width:84px; height:24px;
+  background:#121316; border-radius:14px; z-index:20; }
+.st-key-phone::after { content:""; position:absolute; bottom:6px; left:50%; transform:translateX(-50%); width:96px; height:4px;
+  background:#121316; border-radius:3px; z-index:20; }
+.st-key-phone > [data-testid="stElementContainer"]:first-child { flex:1 1 auto; min-height:0; margin:0; }
+.st-key-phone > [data-testid="stElementContainer"]:first-child > div { height:100%; }
+.st-key-phone .stHtml, .st-key-phone [data-testid="stHtml"] { height:100%; }
+.sbar { display:flex; justify-content:space-between; align-items:center; padding:12px 20px 0 24px; height:34px;
+  font:600 13.5px/1 -apple-system, "SF Pro Text", system-ui, sans-serif; color:#000; }
+.sbar span { display:flex; gap:5px; align-items:center; fill:#000; color:#000; }
+.phead { position:relative; display:flex; flex-direction:column; align-items:center; padding:6px 0 7px;
+  background:rgba(249,249,249,.94); border-bottom:.5px solid rgba(0,0,0,.14); }
+.phead .back { position:absolute; left:12px; top:10px; color:#0A84FF; font-size:30px; line-height:1; font-weight:300; }
+.phead .av { width:40px; height:40px; border-radius:50%; background:linear-gradient(#8FE9C6,#5FD3A6); display:grid; place-items:center; }
+.phead .av img { width:28px; height:28px; image-rendering:pixelated; }
+.phead .who { font:500 11px/1.2 -apple-system, system-ui, sans-serif; color:#000; margin-top:4px; }
+.phead .who span { color:#8E8E93; }
+.plog { height:362px; overflow-y:auto; scrollbar-width:none; display:flex; flex-direction:column-reverse;
+  padding:0 12px 20px; }
+.plog::-webkit-scrollbar { display:none; }
+.plog .inner { display:flex; flex-direction:column; gap:3px; padding-top:8px; flex-shrink:0; }
+.plog .inner > * { flex-shrink:0; }
+.plog .day { text-align:center; font:500 10.5px -apple-system, system-ui, sans-serif; color:#8E8E93; margin:2px 0 8px; }
+.plog .m { position:relative; max-width:76%; padding:7px 12px 8px; font:400 14.5px/1.3 -apple-system, "SF Pro Text", system-ui, sans-serif;
+  border-radius:18px; overflow-wrap:anywhere; }
+.plog .m.tail { margin-bottom:7px; }
+.plog .m.bot { align-self:flex-start; background:#E9E9EB; color:#000; }
+.plog .m.me { align-self:flex-end; background:#0A84FF; color:#FFFFFF; }
+.plog .m.me.tail::before { content:""; position:absolute; bottom:0; right:-7px; width:20px; height:18px; background:#0A84FF;
+  border-bottom-left-radius:16px 14px; }
+.plog .m.me.tail::after { content:""; position:absolute; bottom:0; right:-26px; width:26px; height:18px; background:#fff;
+  border-bottom-left-radius:10px; }
+.plog .m.bot.tail::before { content:""; position:absolute; bottom:0; left:-7px; width:20px; height:18px; background:#E9E9EB;
+  border-bottom-right-radius:16px 14px; }
+.plog .m.bot.tail::after { content:""; position:absolute; bottom:0; left:-26px; width:26px; height:18px; background:#fff;
+  border-bottom-right-radius:10px; }
+.plog .m.typing { display:flex; gap:4px; padding:11px 13px; overflow:hidden; margin-bottom:7px; }
+.plog .m.typing i { width:7px; height:7px; border-radius:50%; background:#8E8E93; animation:tdot 1.2s ease-in-out infinite; }
+.plog .m.typing i:nth-child(2) { animation-delay:.18s; } .plog .m.typing i:nth-child(3) { animation-delay:.36s; }
+@keyframes tdot { 0%,60%,100% { opacity:.35; transform:none; } 30% { opacity:1; transform:translateY(-2px); } }
+@keyframes pin { from { opacity:0; transform:translateY(12px) scale(.9); max-height:0; padding-top:0; padding-bottom:0; margin:0; }
+  1% { max-height:200px; padding-top:7px; padding-bottom:8px; } to { opacity:1; transform:none; max-height:200px; } }
+.plog .rcpt { align-self:flex-end; position:relative; height:13px; width:60px; margin:-4px 2px 6px 0;
+  font:600 10.5px -apple-system, system-ui, sans-serif; color:#8E8E93; text-align:right; }
+.plog .rcpt span { position:absolute; right:0; opacity:0; }
+.plog .rcpt .d { animation: rd 1s ease both; } .plog .rcpt .r { animation: rr .4s ease both; }
+.plog .rcpt .r.on { opacity:1; animation:none; }
+@keyframes rd { 0% { opacity:0; } 15%,85% { opacity:1; } 100% { opacity:0; } }
+@keyframes rr { from { opacity:0; } to { opacity:1; } }
+.st-key-phone .st-key-ask { padding:22px 10px 18px; background:#fff; }
+.st-key-phone .buddy { top:-14px; left:16px; width:40px; height:40px; }
+.st-key-phone .buddy img { width:40px; height:40px; }
+.st-key-phone [data-testid="stChatInput"] { border:none !important; background:transparent !important; min-height:0 !important;
+  padding:0 !important; box-shadow:none !important; }
+.st-key-phone [data-testid="stChatInput"] > div { min-height:0 !important; padding:0 !important; background:transparent !important;
+  border:none !important; align-items:center; gap:6px; }
+.st-key-phone [data-testid="stChatInput"] [data-baseweb="textarea"] { border:1px solid #C7C7CC !important; border-radius:18px !important;
+  background:#fff !important; min-height:0 !important; }
+.st-key-phone [data-testid="stChatInput"] textarea { font:400 14.5px -apple-system, system-ui, sans-serif !important; color:#000;
+  min-height:20px !important; height:34px !important; padding:7px 2px 7px 13px !important; line-height:20px; }
+.st-key-phone [data-testid="stChatInput"] textarea::placeholder { color:#B0B0B5; }
+.st-key-phone [data-testid="stChatInputSubmitButton"] { background:#0A84FF !important; color:#fff !important; border-radius:50% !important;
+  width:26px !important; height:26px !important; min-width:26px; margin:3px; }
+.st-key-phone [data-testid="stChatInputSubmitButton"]:disabled { background:#D1D1D6 !important; }
+.st-key-card [data-testid="stColumn"] .title { font-size:36px !important; line-height:1.08 !important; }
+.sofar { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#8A857C; margin:2px 0 -4px; }
+.tile.draft { max-height:300px; overflow:hidden; }
+.st-key-card [data-testid="stColumn"] .brief { max-height:380px !important; overflow-y:auto; scrollbar-width:none; }
+
 /* answer box with the buddy on top */
 .st-key-ask { position:relative; overflow:visible !important; padding-top:44px; gap:0 !important; }
 .st-key-ask [data-testid="stElementContainer"]:has(.buddy) { position:static; height:0; margin:0; }
@@ -2163,6 +2291,17 @@ st.html("""<style>
 _, left, right = st.columns([1.3, 4.4, 1.3], gap="medium")
 step = STEPS[ss.step]
 
+def nav_buttons() -> None:
+    with st.container(horizontal=True, vertical_alignment="center", gap="small", key="nav"):
+        if ss.step > 0:
+            st.button("Back", on_click=go, args=(-1,), key="back")
+        if ss.step < len(STEPS) - 1:
+            st.button("Continue", type="primary", on_click=go, args=(1,), key="next",
+                      disabled=not chat_done(ss.step))
+        else:
+            st.button("Start over", on_click=lambda: ss.update(step=0), key="restart")
+
+
 with left:
     with st.container(key="card"):
         # Invisible button covering the whole card: a click on empty space goes to the next step.
@@ -2175,21 +2314,14 @@ with left:
                 st.html(f'<div class="title">{QUIZ[ss.step]["title"]}</div>')
                 practice()
             else:
-                st.html(f'<div class="title">{step["title"]}</div>')
-                BODIES[ss.step]()
+                lc, rc = st.columns([1.32, 1], gap="large")
+                with lc:
+                    st.html(f'<div class="title">{step["title"]}</div>')
+                    LEFTS[ss.step]()
+                    nav_buttons()
+                with rc:
+                    phone(ss.step)
 
-        st.html('<div style="height:.6rem"></div>')
-        with st.container(horizontal=True, vertical_alignment="center", gap="small", key="nav"):
-            if ss.step > 0:
-                st.button("Back", on_click=go, args=(-1,), key="back")
-            if phase(ss.step) == "p":
-                st.button("Continue", type="primary", on_click=go, args=(1,), key="next",
-                          disabled=not solved(ss.step))
-            elif ss.step < len(STEPS) - 1:
-                st.button("Continue", type="primary", on_click=go, args=(1,), key="next",
-                          disabled=not chat_done(ss.step))
-            else:
-                st.button("Start over", on_click=lambda: ss.update(step=0), key="restart")
 
 with right:
     with st.container(key="rail"):
