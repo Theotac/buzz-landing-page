@@ -1379,8 +1379,8 @@ STEPS_XY = [(470, 8), (490, -6), (510, -20), (530, -34)]          # 3D stair tre
 STEP_W, DEP = 20, (9, -7)                                          # tread width, depth offset (towards top right)
 PAD = (550, -48)                                                   # launch pad: front-left corner of its top
 RK_W, RK_H = 38, 62             # the rocket, bigger than him
-RK_X, RK_Y = 582, -57           # where the rocket stands (its base), in the middle of the pad
-FLY = "M0 0 C 26 -48 110 -150 300 -250"   # flight path: leaning north-east on the pad
+RK_X, RK_Y = 586, -50           # where the rocket stands (its base), upright in the middle of the pad
+FLY = "M0 0 C 0 -70 100 -170 300 -250"   # flight path: straight up off the pad, then away to the north-east
 
 
 def _hero_css() -> str:
@@ -1437,7 +1437,7 @@ def _hero_css() -> str:
     at(t + .55, px, py, .6, .6)
     at(t + .65, px, py, .66, .5)
     at(t + .72, px, py, .55, .66, ease=up)
-    hx, hy = RK_X + 13, RK_Y - 24          # the hatch, up the tilted rocket
+    hx, hy = RK_X, RK_Y - 30               # the hatch, halfway up the rocket
     at(t + .95, (px + hx) / 2, min(py, hy) - 34, .5, .5, ease=down)
     at(t + 1.15, hx, hy + 12, .22, .22, op=0)
     t_in = t + 1.15
@@ -1567,7 +1567,7 @@ def _stairs_uri() -> str:
     # the pad: a slab tilted up towards the top right
     px, py = PAD
     pw = 58
-    a_, b_, c_, d_ = (px, py), (px + pw, py - 14), (px + pw + dx * 2, py - 14 + dy * 2), (px + dx * 2, py + dy * 2)
+    a_, b_, c_, d_ = (px, py), (px + pw, py), (px + pw + dx * 2, py + dy * 2), (px + dx * 2, py + dy * 2)
     shapes.append(f"<polygon points='{P([b_, c_, (c_[0], c_[1] + 7), (b_[0], b_[1] + 7)])}' fill='{side}' {line}/>")
     shapes.append(f"<polygon points='{P([a_, b_, c_, d_])}' fill='{top}' {line}/>")
     shapes.append(f"<polygon points='{P([a_, b_, (b_[0], b_[1] + 7), (a_[0], a_[1] + 7)])}' fill='{front}' {line}/>")
@@ -1580,17 +1580,24 @@ def _stairs_uri() -> str:
 
 
 STARS_CSS = (
+    "@media (max-width:1320px){.st-key-map{zoom:.9}}@media (max-width:1190px){.st-key-map{zoom:.8}}"
+    "@media (max-width:1060px){.st-key-map{zoom:.7}}"
     f".mapart .stars{{position:absolute;top:-10px;bottom:-10px;left:{TRAIL_X - 330}px;right:-40px;pointer-events:none;"
     "-webkit-mask-image:radial-gradient(ellipse 55% 52% at 50% 50%,#000 30%,transparent 100%);"
     "mask-image:radial-gradient(ellipse 55% 52% at 50% 50%,#000 30%,transparent 100%)}"
     ".mapart .stars i{position:absolute;inset:0;background-repeat:repeat;background-size:18px 18px}"
-    # a soft band of mint light sweeps across the lattice, like laurence.com
-    ".mapart .stars .glint{-webkit-mask-image:linear-gradient(120deg,transparent 35%,#000 50%,transparent 65%);"
-    "mask-image:linear-gradient(120deg,transparent 35%,#000 50%,transparent 65%);"
+    # turquoise light: a slow breathing tint over the whole lattice, plus a bright band (with a soft glow)
+    # sweeping across it, like laurence.com's diamonds
+    ".mapart .stars .tint{-webkit-mask-image:radial-gradient(ellipse 60% 55% at 60% 45%,#000 10%,transparent 80%);"
+    "mask-image:radial-gradient(ellipse 60% 55% at 60% 45%,#000 10%,transparent 80%);animation:breathe 6s ease-in-out infinite}"
+    "@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}"
+    ".mapart .stars .glint,.mapart .stars .glow{-webkit-mask-image:linear-gradient(120deg,transparent 30%,#000 50%,transparent 70%);"
+    "mask-image:linear-gradient(120deg,transparent 30%,#000 50%,transparent 70%);"
     "-webkit-mask-size:300% 300%;mask-size:300% 300%;animation:glint 7s ease-in-out infinite}"
+    ".mapart .stars .glow{filter:blur(3px) saturate(1.4);opacity:.9}"
     "@keyframes glint{0%{-webkit-mask-position:100% 100%;mask-position:100% 100%}"
     "100%{-webkit-mask-position:0% 0%;mask-position:0% 0%}}"
-    ".mapart .twinkles b{position:absolute;color:#9AA0AE;font-size:13px;transform:translate(-50%,-50%);font-weight:400;"
+    ".mapart .twinkles b{position:absolute;color:#2FD9A8;text-shadow:0 0 8px rgba(47,217,168,.8);font-size:13px;transform:translate(-50%,-50%);font-weight:400;"
     "pointer-events:none;animation:twinkle 4s ease-in-out infinite;opacity:0}"
     "@keyframes twinkle{0%,100%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(0)}"
     "45%{opacity:.8;transform:translate(-50%,-50%) scale(1) rotate(45deg)}60%{opacity:0}}"
@@ -1618,7 +1625,9 @@ TWINKLES = [(TRAIL_X - 250, 120, 0), (TRAIL_X - 120, 470, 1.3), (TRAIL_X + 270, 
 def stars_html() -> str:
     tw = "".join(f'<b style="left:{x}px;top:{y}px;animation-delay:{d}s">✦</b>' for x, y, d in TWINKLES)
     return (f'<div class="stars"><i class="base" style="background-image:url(&quot;{star_tile("#8C92A0", .45)}&quot;)"></i>'
-            f'<i class="glint" style="background-image:url(&quot;{star_tile("#3FBF8F", 1)}&quot;)"></i></div>'
+            f'<i class="tint" style="background-image:url(&quot;{star_tile("#3FCFA4", .55)}&quot;)"></i>'
+            f'<i class="glow" style="background-image:url(&quot;{star_tile("#2FD9A8", 1)}&quot;)"></i>'
+            f'<i class="glint" style="background-image:url(&quot;{star_tile("#1FC995", 1)}&quot;)"></i></div>'
             f'<div class="twinkles">{tw}</div>')
 
 
