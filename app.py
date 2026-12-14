@@ -880,7 +880,7 @@ st.html(f"""
 .st-key-card::-webkit-scrollbar {{ display:none; }}
 
 .eyebrow {{ font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:#8A857C; font-weight:500; }}
-.title {{ font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:40px; font-weight:700; line-height:1.1; letter-spacing:-0.035em; margin:.2rem 0 .9rem 0; }}
+.title {{ font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:40px; font-weight:700; line-height:1.1; letter-spacing:-0.035em; margin:0 0 16px 0; }}
 .why {{ color:#5F5A52; font-size:15.5px; line-height:1.55; max-width: 560px; margin-bottom: .6rem; }}
 .lbl {{ font-size:13px; font-weight:600; color:#8A857C; margin:.5rem 0 -.25rem 0; }}
 
@@ -923,10 +923,11 @@ st.html(f"""
 .stButton button[kind="primary"] {{ background:#1C1B19; border-color:#1C1B19; color:#fff; }}
 .stButton button[kind="primary"]:hover {{ background:#000; color:#fff; }}
 /* card buttons, like learneai.com's pills: navy at rest, mint on hover */
-.st-key-nav .stButton button {{ padding:.72rem 1.9rem; font-size:16px; font-weight:700; letter-spacing:-0.01em;
+.st-key-nav {{ margin-top:16px; }}
+.st-key-nav .stButton button {{ padding:.55rem 1.6rem; min-height:44px; font-size:15px; font-weight:700; letter-spacing:-0.01em;
   border:1.5px solid #DCD8D0; background:#fff; color:{NAVY}; box-shadow:none !important;
   transition: background .2s ease, border-color .2s ease, color .2s ease, transform .09s ease !important; }}
-.st-key-nav .stButton button p {{ font-size:16px; font-weight:700; color:inherit !important; }}
+.st-key-nav .stButton button p {{ font-size:15px; font-weight:700; color:inherit !important; }}
 .st-key-nav .stButton button[kind="primary"] {{ background:{NAVY}; border-color:{NAVY}; color:#fff; }}
 .st-key-nav .stButton button:hover, .st-key-nav .stButton button[kind="primary"]:hover {{
   background:{MINT}; border-color:{MINT}; color:{NAVY}; }}
@@ -3104,7 +3105,7 @@ st.html("""<style>
   width:26px !important; height:26px !important; min-width:26px; margin:3px; }
 .st-key-phone [data-testid="stChatInputSubmitButton"]:disabled { background:#D1D1D6 !important; }
 .st-key-card [data-testid="stColumn"] .title { font-size:36px !important; line-height:1.08 !important; }
-.sofar { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#8A857C; margin:6px 0 8px; }
+.sofar { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#8A857C; margin:0 0 10px; }
 .tile.draft { max-height:300px; overflow:hidden; position:relative; pointer-events:auto; transform-origin:30% 40%;
   transition:transform .45s cubic-bezier(.2,.8,.2,1), box-shadow .45s ease; }
 .tile.draft:hover { transform:scale(1.12); z-index:30;
