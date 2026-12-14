@@ -1391,10 +1391,28 @@ def _hero_css() -> str:
     k, lands, waves, scopes = [], [], [], []
     sp = lambda x: (x, SPOT[x][1])  # noqa: E731
 
-    def at(t, x, y, sx=1, sy=1, op=1, ease=None):
+    def at(t, x, y, sx=1, sy=1, op=1, ease=None, rot=0):
         X, Y = x - BW / 2, y - BW + 6
         e = f"animation-timing-function:{ease};" if ease else ""
-        k.append(f"{pc(t)}{{transform:translate({X:.0f}px,{Y:.0f}px) scale({sx},{sy});opacity:{op};{e}}}")
+        k.append(f"{pc(t)}{{transform:translate({X:.0f}px,{Y:.0f}px) rotate({rot}deg) scale({sx},{sy});opacity:{op};{e}}}")
+
+    scopes_ev = []
+
+    def telescope(t, x):
+        """Whip the telescope out of the backpack, set it down, lean in to look (a shooting star goes by),
+        then flip it back in. About 4.2s."""
+        y = SPOT[x][1]
+        at(t, x, y)
+        at(t + .12, x, y, 1.1, .88)              # a little crouch as he reaches back
+        at(t + .3, x, y, .96, 1.05)
+        at(t + .75, x, y)
+        at(t + 1.0, x, y, rot=9)                  # lean in to the eyepiece
+        at(t + 3.2, x, y, rot=9)
+        at(t + 3.4, x, y, rot=-4)
+        at(t + 3.55, x, y, 1.1, .88)
+        at(t + 3.9, x, y)
+        scopes_ev.append((t, x))
+        return t + 4.2
 
     def hop(t, a, b, h=24, s=1.0):
         """Crouch, take off, arc over, land with a squash. Takes 0.78s; returns the landing time."""
@@ -1411,7 +1429,7 @@ def _hero_css() -> str:
 
     def drop(t, x):
         X = x - BW / 2
-        k.append(f"{pc(t)}{{transform:translate({X:.0f}px,-240px) scale(1,1);opacity:0;animation-timing-function:{down}}}")
+        k.append(f"{pc(t)}{{transform:translate({X:.0f}px,-240px) rotate(0deg) scale(1,1);opacity:0;animation-timing-function:{down}}}")
         at(t + .05, x, -180, ease=down)
         at(t + .55, *sp(x), 1.18, .8)
         at(t + .78, *sp(x))
@@ -1427,7 +1445,7 @@ def _hero_css() -> str:
     t = drop(0, 417)
     for a_, b_ in [(417, 357), (357, 443), (443, 392)]:
         t = hop(t + .15, sp(a_), sp(b_), h=26)
-    scopes.append((t + .1, t + 1.5)); t = hold(t, 392, 1.6)
+    t = telescope(t, 392)
     t = hop(t, sp(392), sp(417), h=26)
     waves += [(t + .1, t + .4), (t + .6, t + .9), (t + 1.1, t + 1.35)]; t = hold(t, 417, 1.45)
     t_build = t                            # now the stairs build themselves, block by block
@@ -1462,7 +1480,7 @@ def _hero_css() -> str:
         elif r < .62:
             t = hop(t + .1, sp(x), sp(x), h=rnd.choice([20, 28]))         # a jump on the spot
         elif r < .72:
-            scopes.append((t + .1, t + 2.0)); t = hold(t, x, 2.1)
+            t = telescope(t, x)
         elif r < .8:
             waves += [(t + .1, t + .4), (t + .6, t + .9)]; t = hold(t, x, 1.0)
         else:
@@ -1485,6 +1503,44 @@ def _hero_css() -> str:
         prev = b_ + .01
     still.append((prev, HOP_T))
     poses = show("p0", still) + show("p1", waves) + show("p2", scopes)
+
+    # the telescope: out of his backpack in a spinning arc, lands on its tripod beside him, back in later
+    ts_k = ["0%{opacity:0;transform:translate(0,0) rotate(0) scale(.3)}"]
+    sh_k = ["0%{opacity:0}"]
+    for t0, x in scopes_ev:
+        y = SPOT[x][1]
+        bx, by = x - 10 - 24, y - 30 - 24        # his back (telescope box is 48px, centred)
+        fx, fy = x + 26 - 24, y - 45             # set down to his right, tripod feet on the letter
+        tr = lambda X, Y, r, s_: f"transform:translate({X:.0f}px,{Y:.0f}px) rotate({r}deg) scale({s_})"  # noqa: E731
+        ts_k += [f"{pc(t0 + .15)}{{opacity:0;{tr(bx, by, 0, .3)}}}",
+                 f"{pc(t0 + .2)}{{opacity:1;{tr(bx, by, 0, .4)};animation-timing-function:{up}}}",
+                 f"{pc(t0 + .45)}{{opacity:1;{tr((bx + fx) / 2, fy - 46, 200, .9)};animation-timing-function:{down}}}",
+                 f"{pc(t0 + .7)}{{opacity:1;{tr(fx, fy, 360, 1)}}}",
+                 f"{pc(t0 + .78)}{{opacity:1;{tr(fx, fy + 2, 360, 1)}}}",
+                 f"{pc(t0 + .86)}{{opacity:1;{tr(fx, fy, 360, 1)}}}",
+                 f"{pc(t0 + 3.4)}{{opacity:1;{tr(fx, fy, 360, 1)};animation-timing-function:{up}}}",
+                 f"{pc(t0 + 3.6)}{{opacity:1;{tr((bx + fx) / 2, fy - 36, 220, .7)};animation-timing-function:{down}}}",
+                 f"{pc(t0 + 3.8)}{{opacity:0;{tr(bx, by, 0, .3)}}}"]
+        # the shooting star: streaks across the sky where the telescope points, just after he leans in
+        ss_ = t0 + 1.5
+        sx0, sy0, sx1, sy1 = x + 120, -175, x + 300, -110
+        sh_k += [f"{pc(ss_ - .01)}{{opacity:0;transform:translate({sx0}px,{sy0}px) rotate(20deg) scaleX(.2)}}",
+                 f"{pc(ss_ + .1)}{{opacity:1;transform:translate({sx0 + 30}px,{sy0 + 11}px) rotate(20deg) scaleX(1)}}",
+                 f"{pc(ss_ + .75)}{{opacity:1;transform:translate({sx1 - 30}px,{sy1 - 11}px) rotate(20deg) scaleX(1)}}",
+                 f"{pc(ss_ + 1.0)}{{opacity:0;transform:translate({sx1}px,{sy1}px) rotate(20deg) scaleX(.3)}}"]
+    ts_k.append("100%{opacity:0;transform:translate(0,0) rotate(0) scale(.3)}")
+    sh_k.append("100%{opacity:0}")
+    scope_css = ("@keyframes ts{" + "".join(ts_k) + "}@keyframes shoot{" + "".join(sh_k) + "}"
+                 f".hero .ts{{position:absolute;left:0;top:0;width:{BW}px;height:{BW}px;z-index:5;pointer-events:none;"
+                 f"image-rendering:pixelated;transform-origin:50% 50%;opacity:0;animation:ts {HOP_T}s linear infinite}}"
+                 ".hero .ts img{width:100%;height:100%;image-rendering:pixelated;display:block}"
+                 f".hero .shoot{{position:absolute;left:0;top:0;width:110px;height:3px;border-radius:3px;z-index:2;"
+                 "pointer-events:none;opacity:0;transform-origin:100% 50%;"
+                 "background:linear-gradient(to right,rgba(104,220,175,0),rgba(104,220,175,.7) 70%,#E9FFF7);"
+                 "box-shadow:0 0 8px rgba(47,217,168,.9),0 0 18px rgba(47,217,168,.5);"
+                 f"animation:shoot {HOP_T}s linear infinite}}"
+                 ".hero .shoot::after{content:'';position:absolute;right:-3px;top:-3px;width:9px;height:9px;border-radius:50%;"
+                 "background:#E9FFF7;box-shadow:0 0 10px #2FD9A8,0 0 20px rgba(47,217,168,.8)}")
 
     letter = ""
     for xi, (ci, _) in SPOT.items():
@@ -1569,7 +1625,7 @@ def _hero_css() -> str:
             f".hero .hr img{{position:absolute;inset:0;width:{RK_S}px;height:{RK_S}px;image-rendering:pixelated}}"
             f".hero .hr .fire{{opacity:0;animation:fire {HOP_T}s linear infinite}}"
             f".hero .tp{{position:absolute;width:6px;height:3px;background:{MINT};opacity:0;z-index:2;pointer-events:none}}"
-            + buddy + poses + letter + rocket + stairs_anim + "".join(puffs) + STARS_CSS)
+            + buddy + poses + letter + rocket + stairs_anim + scope_css + "".join(puffs) + STARS_CSS)
 
 
 SX0, SY0, SW, SH = 450, -70, 170, 130   # the stairs drawing's box, in heading coordinates
@@ -1798,6 +1854,7 @@ def map_html() -> str:
             f'<h1>{stairs_html()}'
             f'<div class="hb"><img class="p0" src="{sprite_uri("guy16")}" alt=""><img class="p1" src="{sprite_uri("wave16")}" alt="">'
             f'<img class="p2" src="{sprite_uri("scope16")}" alt=""></div>'
+            f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
             + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 17)) +
             f'{LETTERS}<span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'

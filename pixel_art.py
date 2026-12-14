@@ -172,3 +172,40 @@ _RK = ["....kkkk....",
 _FIRE = ["...yyyy.....", "...yggy.....", "....gg......", "....g......."]
 SPRITES["rocket"] = [r for r in _RK] + ["." * 12] * 5
 SPRITES["rocketf"] = [r for r in _RK] + ["." * 12] + ["." + f[:-1] for f in _FIRE]
+
+
+def _telescope():
+    """A pixel telescope on a tripod, tube pointing up and to the right (16x16)."""
+    g = [["."] * 16 for _ in range(16)]
+    # tube: from the eyepiece (lower left) up to the lens (upper right), 3 pixels thick
+    for i in range(0, 11):
+        cx, cy = 3 + i, 9 - i * 0.62
+        for dy in (-1, 0, 1):
+            y = round(cy + dy)
+            if 0 <= y < 16:
+                g[y][cx] = "w"
+    for i in (5, 6):                         # a mint band round the middle
+        cy = 9 - i * 0.62
+        for dy in (-1, 0, 1):
+            g[round(cy + dy)][3 + i] = "g"
+    g[2][13], g[3][13], g[1][13] = "B", "B", "B"   # the lens
+    g[9][2], g[10][2], g[8][2] = "k", "k", "k"     # eyepiece
+    # tripod from under the middle of the tube
+    for y in range(8, 16):
+        g[y][8] = "k"
+        lx, rx = 8 - round((y - 8) * .55), 8 + round((y - 8) * .55)
+        g[y][lx] = "k"
+        g[y][rx] = "k"
+    # navy outline round the tube
+    out = [r[:] for r in g]
+    for y in range(16):
+        for x in range(16):
+            if g[y][x] in "wgB":
+                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    yy, xx = y + dy, x + dx
+                    if 0 <= yy < 16 and 0 <= xx < 16 and g[yy][xx] == ".":
+                        out[yy][xx] = "k"
+    return ["".join(r) for r in out]
+
+
+SPRITES["telescope"] = _telescope()
