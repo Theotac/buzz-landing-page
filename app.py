@@ -2374,7 +2374,10 @@ st.html("""<style>
 .st-key-phone [data-testid="stChatInputSubmitButton"]:disabled { background:#D1D1D6 !important; }
 .st-key-card [data-testid="stColumn"] .title { font-size:36px !important; line-height:1.08 !important; }
 .sofar { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#8A857C; margin:6px 0 8px; }
-.tile.draft { max-height:300px; overflow:hidden; }
+.tile.draft { max-height:300px; overflow:hidden; position:relative; transform-origin:30% 40%;
+  transition:transform .45s cubic-bezier(.2,.8,.2,1), box-shadow .45s ease; }
+.tile.draft:hover { transform:scale(1.12); z-index:30;
+  box-shadow:0 2px 6px rgba(22,32,59,.08), 0 24px 60px rgba(22,32,59,.22); }
 .st-key-card [data-testid="stColumn"] .brief { max-height:380px !important; overflow-y:auto; scrollbar-width:none; }
 
 /* answer box with the buddy on top */
