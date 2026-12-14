@@ -7,7 +7,9 @@ the right showing progress, and a line tying the current step to the card.
 Run:  python3 -m streamlit run app.py
 """
 
+import base64
 import html
+from pathlib import Path
 import re
 import time
 
@@ -500,6 +502,13 @@ st.html(f"""
 .cap {{ display:flex; justify-content:space-between; align-items:baseline; font-size:13px; padding:6px 4px 0; }}
 .cap b {{ color:{NAVY}; font-weight:700; }}
 .cap span {{ color:#9A958C; font-size:12px; }}
+.cap a {{ position:relative; z-index:3; pointer-events:auto; color:#8A857C; font-size:12px; text-decoration:none;
+  border-bottom:1px solid transparent; transition:color .15s, border-color .15s; }}
+.cap a:hover {{ color:{NAVY}; border-color:{MINT}; }}
+.wview.shot {{ height:122px; }}
+.wview.shot img {{ display:block; width:100%; height:100%; object-fit:cover; object-position:top center;
+  transition: transform .5s ease; transform-origin:top center; }}
+[class*="st-key-tile_insp"]:has(button:hover) .wview.shot img {{ transform:scale(1.04); }}
 
 /* small bits */
 .headline-preview {{ margin:.8rem 0 0 1.8rem; padding:18px 22px; border-radius:16px; background:#FAF9F7;
@@ -570,13 +579,24 @@ def window(url: str, inner: str, zoom: float, height: int | None, bg: str) -> st
             f'<div class="wview" style="{h}background:{bg}"><div style="zoom:{zoom}">{inner}</div></div></div>')
 
 
+INSPO_DIR = Path(__file__).parent / "inspo"
+
+
+@st.cache_data
+def inspo_src(ref: str) -> str:
+    """Screenshot of the real site (taken once, saved in inspo/) as an inline image."""
+    f = INSPO_DIR / f"{ref.split('.')[0]}.jpg"
+    return "data:image/jpeg;base64," + base64.b64encode(f.read_bytes()).decode()
+
+
 def step_inspire() -> None:
     names = list(STYLES)
     for i, col in grid(len(names), 2):
         name, t = names[i], STYLES[names[i]]
-        n, h, sub = SAMPLES[name]
-        inner = (window(f"{n.lower()}.com", site_html(name, n, h, sub, SAMPLE_FEATS), .36, 104, t["bg"])
-                 + f'<div class="cap"><b>{name}</b><span>like {t["ref"]}</span></div>')
+        inner = (f'<div class="win"><div class="wbar"><i></i><i></i><i></i><span>{t["ref"]}</span></div>'
+                 f'<div class="wview shot"><img src="{inspo_src(t["ref"])}" alt="{t["ref"]}"></div></div>'
+                 f'<div class="cap"><b>{name}</b>'
+                 f'<a href="https://{t["ref"]}" target="_blank" rel="noopener">Visit {t["ref"]} ↗</a></div>')
         with col:
             tile("insp", i, inner, ss.style == name, pick_style, cls="wt")
 
