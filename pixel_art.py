@@ -501,3 +501,43 @@ def _lie_clear():
 
 
 SPRITES["lielong"] = _lie_clear()
+
+
+def _cruiser():
+    """An original star cruiser for the abduction: a layered hexagonal hull with a command tower, two engine
+    pods, rows of mint lights and a tractor-beam emitter underneath. 44 x 18 pixels."""
+    W, H = 44, 18
+    c = {}
+    def rect(y0, y1, x0, x1, col):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                c[(y, x)] = col
+    for y in range(6, 13):                         # main hull: a long hexagon
+        inset = abs(9 - y)
+        rect(y, y, 6 + inset * 2, 37 - inset * 2, "H")
+    rect(6, 7, 12, 31, "h")                        # lit top deck
+    rect(2, 5, 18, 25, "H"); rect(2, 2, 19, 24, "h")   # command tower
+    rect(3, 3, 19, 24, "w")                        # bridge windows
+    for x in (20, 22, 24):
+        c[(3, x)] = "e"
+    rect(8, 11, 0, 5, "d"); rect(8, 8, 1, 4, "H")  # engine pods
+    rect(8, 11, 38, 43, "d"); rect(8, 8, 39, 42, "H")
+    rect(9, 10, 0, 0, "g"); rect(9, 10, 43, 43, "g")   # engine glow
+    for x in range(10, 34, 3):                     # running lights
+        c[(10, x)] = "g"
+    rect(13, 14, 18, 25, "d")                      # tractor emitter
+    rect(15, 15, 19, 24, "g")
+    out = [["."] * W for _ in range(H)]
+    for (y, x), col in c.items():
+        out[y][x] = col
+    res = [r[:] for r in out]
+    for (y, x) in c:
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            yy, xx = y + dy, x + dx
+            if 0 <= yy < H and 0 <= xx < W and out[yy][xx] == ".":
+                res[yy][xx] = "k"
+    return ["".join(r) for r in res]
+
+
+PALETTE.update({"H": "#59627A", "h": "#8D96AC", "d": "#353C50"})
+SPRITES["cruiser"] = _cruiser()

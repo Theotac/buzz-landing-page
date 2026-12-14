@@ -1950,6 +1950,9 @@ STEP_W, DEP = 18, (8, -6)                                          # tread width
 PAD = (534, 600, -48)                                              # launch pad block: from x, to x, top
 RK_S = 60                       # pixel rocket sprite box (20x20 pixels of 3px); body is 45px tall
 IMP = (700, -46)                 # where the shooting star hits, in heading coordinates (out in the star field)
+ABDUCT_T = 8.4                   # seconds from lift-off until the cruiser has warped away with the rocket
+U_STOP = .1                      # how far along its flight path the rocket gets before it's caught
+SHIP_DY = 74                     # the cruiser hovers this far above the caught rocket
 RK_X, RK_Y = 582, -67           # where the rocket stands (its base), up on its launch stand above the pad
 STAND_Y = -51                   # the pad's top surface
 FLY = [(0, 0), (0, -70), (100, -170), (300, -250)]   # flight: straight up off the pad, then away north-east
@@ -2116,7 +2119,7 @@ def _hero_css() -> str:
     at(t + .95, (px + hx) / 2, min(py, hy) - 34, .5, .5, ease=down)
     at(t + 1.15, hx, hy + 12, .22, .22, op=0)
     t_in = t + 1.15
-    t_go, t_gone = t_in + .7, t_in + .7 + 5.4
+    t_go, t_gone = t_in + .7, t_in + .7 + ABDUCT_T
     at(t_gone + 1.5, hx, hy + 12, .22, .22, op=0)
 
     # ---- 2. back on the heading, just hanging around: hops, pauses, the odd wave or look through the telescope
@@ -2292,9 +2295,9 @@ def _hero_css() -> str:
     # the end. Plain transforms sampled from the flight curve, so every browser draws it the same.
     import math
 
-    segs = [[(0, 0), (0, -25), (0, -50), (0, -72)],               # a clean, straight lift-off...
-            [(0, -72), (0, -100), (40, -114), (120, -114)],        # ...a smooth turn to the right...
-            [(120, -114), (260, -114), (420, -106), (620, -110)]]  # ...and a long, level glide away
+    segs = [[(0, 0), (0, -15), (0, -30), (0, -40)],               # a short, straight lift-off...
+            [(0, -40), (0, -54), (30, -58), (80, -58)],            # ...a smooth turn to the right...
+            [(80, -58), (140, -58), (200, -56), (260, -58)]]       # ...and a low glide, until the cruiser stops it
     def bez(u):
         u = min(max(u, 0), 1)
         i_ = min(int(u * len(segs)), len(segs) - 1)
@@ -2316,22 +2319,61 @@ def _hero_css() -> str:
     rk = [f"0%{{{T(0, 0, 0)};opacity:1}}",
           f"{pc(t_in + .05)}{{{T(0, 0, 0)}}}", f"{pc(t_in + .15)}{{{T(0, 1, -3)}}}", f"{pc(t_in + .3)}{{{T(0, 0, 3)}}}",
           f"{pc(t_in + .45)}{{{T(0, 1, -2)}}}", f"{pc(t_in + .6)}{{{T(0, 0, 2)}}}"]
-    for dt, u in prog:
+    # It doesn't get far: a cruiser warps in, stops it dead and beams it up.
+    for j in range(31):                     # lift-off and turn, slowing to a stop under the cruiser
+        v = j / 30
+        u = U_STOP * (1 - (1 - v) ** 2.2) if v > 0 else 0
         x_, y_, a_ = bez(u)
-        sc = 1 if u < .6 else 1 - .5 * (u - .6) / .4
-        op = 1 if u < .8 else max(0, 1 - (u - .8) / .2)
-        rk.append(f"{pc(t_go + dt)}{{{T(x_, y_, a_, sc)};opacity:{op:.2f}}}")
-    t_gone = t_go + prog[-1][0]
+        rk.append(f"{pc(t_go + 3.0 * v)}{{{T(x_, y_, a_)};opacity:1}}")
+    px_, py_, pa_ = bez(U_STOP)
+    for k_, (dt, da) in enumerate([(3.3, 8), (3.6, -7), (3.9, 6), (4.2, -4), (4.5, 0)]):   # caught: it shudders
+        rk.append(f"{pc(t_go + dt)}{{{T(px_, py_ - (2 if k_ % 2 else 0), pa_ + da)};opacity:1}}")
+    for j in range(1, 21):                  # pulled up the beam, turning upright and shrinking into the hatch
+        v = j / 20
+        e_ = v * v * (3 - 2 * v)
+        rk.append(f"{pc(t_go + 4.5 + 2.0 * v)}{{{T(px_, py_ - SHIP_DY * e_, pa_ * (1 - e_) + 10 * math.sin(v * 9), 1 - .78 * e_)};"
+                  f"opacity:{1 if v < .9 else (1 - v) * 10:.2f}}}")
+    t_gone = t_go + ABDUCT_T
     t_rk = t_build + 1.05                  # the rocket drops onto the finished pad
     rk[0] = f"0%{{{T(0, -90, 0, .9)};opacity:0}}"
     rk.insert(1, f"{pc(t_rk - .01)}{{{T(0, -90, 0, .9)};opacity:0;animation-timing-function:cubic-bezier(.6,0,.8,.4)}}")
     rk.insert(2, f"{pc(t_rk + .35)}{{{T(0, 0, 0, 1)};opacity:1}}")
     rk.insert(3, f"{pc(t_rk + .45)}{{{T(0, 2, 0, 1)}}}")
     rk.insert(4, f"{pc(t_rk + .55)}{{{T(0, 0, 0, 1)}}}")
-    rk += [f"{pc(t_gone + .05)}{{{T(*bez(1), .35)};opacity:0}}", f"100%{{{T(*bez(1), .35)};opacity:0}}"]
-    rocket = ("@keyframes hr{" + "".join(rk) + "}"
+    rk += [f"{pc(t_gone + .05)}{{{T(px_, py_ - SHIP_DY, 0, .22)};opacity:0}}", f"100%{{{T(px_, py_ - SHIP_DY, 0, .22)};opacity:0}}"]
+    # the cruiser: warps in from the right, hovers over the rocket, beams it up, warps out
+    sx_, sy_ = RK_X + px_, RK_Y - 30 + py_ - SHIP_DY
+    ufo_css = (f".hero .ufo{{position:absolute;left:{sx_ - 44:.0f}px;top:{sy_ - 44:.0f}px;width:88px;height:88px;"
+               f"z-index:6;pointer-events:none;opacity:0;animation:ufo {HOP_T}s linear infinite}}"
+               ".hero .ufo img{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}"
+               f"@keyframes ufo{{0%,{pc(t_go + 1.9)}{{opacity:0;transform:translateX(520px) scaleX(4) scaleY(.4)}}"
+               f"{pc(t_go + 2.35)}{{opacity:1;transform:translateX(-14px) scaleX(.9) scaleY(1.08);animation-timing-function:ease-out}}"
+               f"{pc(t_go + 2.6)}{{opacity:1;transform:translateX(4px) scaleX(1.02) scaleY(.98)}}"
+               f"{pc(t_go + 2.85)}{{opacity:1;transform:none}}"
+               f"{pc(t_go + 5.0)}{{opacity:1;transform:translateY(-3px)}}{pc(t_go + 7.0)}{{opacity:1;transform:none}}"
+               f"{pc(t_go + 7.5)}{{opacity:1;transform:translateX(-10px) scaleX(.94);animation-timing-function:ease-in}}"
+               f"{pc(t_go + 7.85)}{{opacity:1;transform:translateX(560px) scaleX(4) scaleY(.4)}}"
+               f"{pc(t_go + 7.9)},100%{{opacity:0;transform:translateX(560px) scaleX(4) scaleY(.4)}}}}"
+               # warp streaks as it arrives and leaves
+               f".hero .ufo .warp{{position:absolute;left:-40px;right:-200px;top:36px;height:14px;opacity:0;"
+               "background:repeating-linear-gradient(180deg,rgba(104,220,175,.0) 0 3px,rgba(104,220,175,.8) 3px 5px);"
+               f"animation:warp {HOP_T}s linear infinite}}"
+               f"@keyframes warp{{0%,{pc(t_go + 1.9)}{{opacity:0}}{pc(t_go + 2.2)}{{opacity:.9}}{pc(t_go + 2.6)}{{opacity:0}}"
+               f"{pc(t_go + 7.45)}{{opacity:0}}{pc(t_go + 7.7)}{{opacity:.9}}{pc(t_go + 8.0)},100%{{opacity:0}}}}"
+               # the tractor beam
+               f".hero .ufo .beam{{position:absolute;left:20px;width:48px;top:57px;height:{SHIP_DY + 6:.0f}px;"
+               "transform-origin:50% 0;opacity:0;clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);"
+               "background:linear-gradient(180deg,rgba(104,220,175,.85),rgba(104,220,175,.25) 70%,rgba(104,220,175,.05)),"
+               "repeating-linear-gradient(180deg,rgba(255,255,255,.35) 0 2px,transparent 2px 7px);"
+               f"animation:beam {HOP_T}s linear infinite,beamscan .5s linear infinite}}"
+               f"@keyframes beam{{0%,{pc(t_go + 3.05)}{{opacity:0;transform:scaleY(0)}}"
+               f"{pc(t_go + 3.4)}{{opacity:1;transform:scaleY(1)}}{pc(t_go + 6.6)}{{opacity:1;transform:scaleY(1)}}"
+               f"{pc(t_go + 7.0)},100%{{opacity:0;transform:scaleY(0)}}}}"
+               "@keyframes beamscan{to{background-position:0 0,0 7px}}")
+    rocket_extra = ufo_css
+    rocket = (rocket_extra + "@keyframes hr{" + "".join(rk) + "}"
               + "@keyframes fire{0%{opacity:0}" + f"{pc(t_in + .1)}{{opacity:0}}{pc(t_in + .15)}{{opacity:1}}"
-              f"{pc(t_gone)}{{opacity:1}}{pc(t_gone + .05)}{{opacity:0}}100%{{opacity:0}}}}")
+              f"{pc(t_go + 3.1)}{{opacity:1}}{pc(t_go + 3.2)}{{opacity:0}}100%{{opacity:0}}}}")
     stairs_anim = ""
     for i in range(len(BLOCKS)):
         tb = t_build + .12 * i
@@ -2345,11 +2387,8 @@ def _hero_css() -> str:
     puffs = []
     n = 30
     for i in range(1, n + 1):
-        u = i / (n + 1) * .9
-        for (ta, ua), (tb, ub) in zip(prog, prog[1:]):
-            if ua <= u <= ub:
-                tp = t_go + ta + (u - ua) / (ub - ua) * (tb - ta)
-                break
+        u = i / (n + 1) * U_STOP * .97          # only as far as it got before the cruiser caught it
+        tp = t_go + 3.0 * (1 - (1 - u / U_STOP) ** (1 / 2.2))
         x_, y_, a_ = bez(u)
         puffs.append(f".hero .tp{i}{{left:{RK_X + x_:.1f}px;top:{RK_Y + y_ + 4:.1f}px;transform:translate(-50%,-50%) "
                      f"rotate({a_ + 90:.0f}deg);animation:tp{i} {HOP_T}s linear infinite}}"
@@ -2891,6 +2930,7 @@ def map_html() -> str:
             f'{ladder_html()}'
             f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>{impact_html()}'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
+            f'<div class="ufo"><i class="beam"></i><i class="warp"></i><img src="{sprite_uri("cruiser")}" alt=""></div>'
             + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 31)) +
             f'{LETTERS}<span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'
             f'<p>Build your own landing page in 7 missions, with Buzz as your <span class="gd">guide.{intro_html() if intro else ""}</span></p>'
