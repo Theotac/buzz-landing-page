@@ -542,16 +542,16 @@ st.html(f"""
 .stop.here {{ border:1.5px solid {NAVY}; box-shadow: 0 2px 4px rgba(20,27,52,.06), 0 14px 30px rgba(20,27,52,.14); }}
 .stop.fresh {{ background:rgba(255,255,255,.6); box-shadow:none; }}
 .stop.fresh .t {{ color:#7A8091; }}
-.rocket {{ position:absolute; width:32px; height:53px; transform:translate(-50%,-56%); background-size:100% 100%;
-  animation: hover 2.6s ease-in-out infinite; z-index:2; pointer-events:none; }}
-.rocket.flying {{ animation: fly {FLY_S}s cubic-bezier(.55,0,.25,1) both; }}
-@keyframes fly {{
-  0%   {{ transform:translate(-50%,-56%) translateY(var(--dy)) scale(1); }}
-  15%  {{ transform:translate(-50%,-56%) translateY(calc(var(--dy) + 4px)) scale(.96); }}
-  85%  {{ transform:translate(-50%,-56%) translateY(-3px) scale(1.04); }}
-  100% {{ transform:translate(-50%,-56%) translateY(0) scale(1); }}
-}}
-@keyframes hover {{ 0%,100% {{ transform:translate(-50%,-56%); }} 50% {{ transform:translate(-50%,calc(-56% - 5px)); }} }}
+.mra {{ position:absolute; width:0; height:0; z-index:4; pointer-events:none; }}
+.rocket {{ position:absolute; left:0; top:0; width:32px; height:53px; transform:translate(-50%,-56%); background-size:100% 100%;
+  animation: ready 4.5s ease-in-out infinite; transform-origin:50% 70%; }}
+/* at rest: the little "ready" wiggle from learneai.com's rocket */
+@keyframes ready {{ 0%,62%,100% {{ rotate:none; }} 70% {{ rotate:-4deg; }} 78% {{ rotate:4deg; }} 86% {{ rotate:-2deg; }} }}
+/* flying to a stop: along a curved path (set inline), nose first */
+.rocket.flying {{ transform:none; offset-rotate:auto 90deg; offset-anchor:50% 56%;
+  animation: mapfly 1.6s cubic-bezier(.45,.05,.3,1) both; }}
+@keyframes mapfly {{ 0% {{ offset-distance:0%; scale:1; }} 50% {{ scale:1.18; }} 100% {{ offset-distance:100%; scale:1; }} }}
+.map-trail {{ position:absolute; pointer-events:none; background-size:100% 100%; z-index:3; animation: trailfade 2.6s ease both; }}
 .star {{ position:absolute; color:{MINT}; font-size:14px; transform:translate(-50%,-50%); }}
 .goal {{ position:absolute; transform:translate(-50%,-50%); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:{MINT_DARK}; font-weight:600; }}
 .st-key-map [class*="st-key-stop"] {{ position:absolute; transform:translate(-50%,-50%); width:{STOP_W}px !important; z-index:3; }}
@@ -1159,12 +1159,54 @@ ROCKET_RIGHT = (ROCKET_SVG.replace("viewBox='0 0 60 100'>", "viewBox='0 0 100 60
                 .replace("</svg>", "</g></svg>"))
 
 
+def _map_paths(dy: float, side: int) -> list:
+    """Flights along the overview trail from a stop dy below (or above) to (0, 0)."""
+    y = lambda t: dy * (1 - t)  # noqa: E731  height at fraction t of the way
+    u = -1 if dy > 0 else 1     # travel direction on screen: -1 is up
+    b = side * 72
+
+    def loop(at, r=16):
+        sweep = 1 if (side == 1) == (u == -1) else 0
+        return (f"M 0 {dy:.0f} C 0 {y(.1):.0f} 0 {y(at - .08):.0f} 0 {y(at):.0f} "
+                f"a {r} {r} 0 1 {sweep} {side * 2 * r} 0 a {r} {r} 0 1 {sweep} {-side * 2 * r} 0 "
+                f"C 0 {y(at + .1):.0f} 0 {y(.9):.0f} 0 0")
+    return [
+        (f"M 0 {dy:.0f} C 0 {y(.2):.0f} {b} {y(.3):.0f} {b} {y(.5):.0f} "
+         f"C {b} {y(.7):.0f} 0 {y(.8):.0f} 0 0", 1.5),                                   # swoop
+        (loop(.5), 1.8),                                                                  # loop-the-loop
+        (f"M 0 {dy:.0f} C 0 {y(.15):.0f} {b * .8:.0f} {y(.2):.0f} {b * .8:.0f} {y(.33):.0f} "
+         f"C {b * .8:.0f} {y(.46):.0f} {-b * .8:.0f} {y(.54):.0f} {-b * .8:.0f} {y(.67):.0f} "
+         f"C {-b * .8:.0f} {y(.8):.0f} 0 {y(.85):.0f} 0 0", 1.7),                         # zig-zag
+        (f"M 0 {dy:.0f} C 0 {y(.15):.0f} {b * 1.9:.0f} {y(.25):.0f} {b * 1.9:.0f} {y(.5):.0f} "
+         f"C {b * 1.9:.0f} {y(.75):.0f} 0 {y(.85):.0f} 0 0", 1.7),                         # wide arc
+        (loop(.22), 1.8),                                                                 # corkscrew on take-off
+    ]
+
+
+def map_flight(dy: float) -> tuple[str, float]:
+    paths = _map_paths(dy, 1 if ss.flights % 2 else -1)
+    return paths[ss.flights % len(paths)]
+
+
 def map_html() -> str:
     """The start page: hero on the left, the launch path on the right."""
     here_y = NODE_Y[ss.step]
-    fly_cls, fly_var = "", ""
+    fly_cls, fly_var, ftrail = "", "", ""
     if ss.fly_from is not None:
-        fly_cls, fly_var = " flying", f"--dy:{NODE_Y[ss.fly_from] - here_y}px;"
+        dy = NODE_Y[ss.fly_from] - here_y
+        d, secs = map_flight(dy)
+        ss.map_fly_secs = secs
+        fly_cls, fly_var = " flying", f"offset-path:path('{d}');animation-duration:{secs}s;"
+        x0, yb, w, h = -170, min(dy, 0) - 60, 340, abs(dy) + 120
+        tsvg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{x0} {yb:.0f} {w} {h:.0f}'>"
+                f"<defs><mask id='m'><path d='{d}' fill='none' stroke='#fff' stroke-width='8' pathLength='1' "
+                f"stroke-dasharray='.5 3' stroke-dashoffset='.5'><animate attributeName='stroke-dashoffset' "
+                f"values='.5;-.5' dur='{secs}s' fill='freeze' calcMode='spline' keyTimes='0;1' keySplines='.45 .05 .3 1'/>"
+                f"</path></mask></defs><path d='{d}' fill='none' stroke='#6ED3A6' stroke-width='2' "
+                f"stroke-linecap='round' stroke-dasharray='3 6' mask='url(#m)'/></svg>")
+        turi = "data:image/svg+xml;utf8," + tsvg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+        ftrail = (f'<div class="map-trail" style="left:{x0}px;top:{yb:.0f}px;width:{w}px;height:{h:.0f}px;'
+                 f'animation-duration:{secs + 1}s;background-image:url(&quot;{turi}&quot;)"></div>')
     dash = "stroke-width='3' stroke-dasharray='9 9' stroke-linecap='round'"
     nodes = ""
     for i, y in enumerate(NODE_Y):
@@ -1208,8 +1250,9 @@ def map_html() -> str:
             f'<div class="meta"><b>{done}</b> of {len(STEPS)} missions done'
             f'<div class="meter"><i style="width:{pct}%"></i></div></div></div>'
             f'{stops}'
-            f'<div class="rocket{fly_cls}" style="left:{TRAIL_X}px;top:{here_y}px;{fly_var}'
-            f'background-image:url(&quot;{svg_uri(ROCKET_SVG)}&quot;)"></div>'
+            f'<div class="mra" style="left:{TRAIL_X}px;top:{here_y}px">{ftrail}'
+            f'<div class="rocket{fly_cls}" style="{fly_var}'
+            f'background-image:url(&quot;{svg_uri(ROCKET_SVG)}&quot;)"></div></div>'
             f'</div>')
 
 
@@ -1251,7 +1294,8 @@ if ss.view == "map":
     if ss.fly_from is not None:
         # Let the flight play out on screen, then zoom into the exercise.
         ss.fly_from = None
-        time.sleep(FLY_S + 0.25)
+        ss.flights += 1
+        time.sleep(ss.get("map_fly_secs", FLY_S) + 0.35)
         ss.view = "card"
         st.rerun()
     st.stop()
