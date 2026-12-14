@@ -803,11 +803,11 @@ st.html(f"""
 @keyframes inb6 {{ from {{ opacity:0; transform:translateX(-22px); filter:blur(3px); }} to {{ opacity:1; transform:none; filter:none; }} }}
 
 /* step change: rows arrive one after another */
-[class*="st-key-pane"] > div {{ animation: rowin .8s cubic-bezier(.22,.61,.36,1) both; }}
-[class*="st-key-pane"] > div:nth-child(2) {{ animation-delay:.08s; }}
-[class*="st-key-pane"] > div:nth-child(3) {{ animation-delay:.16s; }}
-[class*="st-key-pane"] > div:nth-child(4) {{ animation-delay:.24s; }}
-[class*="st-key-pane"] > div:nth-child(n+5) {{ animation-delay:.3s; }}
+[class*="st-key-pane"] > div {{ animation: rowin 1.15s cubic-bezier(.22,.61,.36,1) .15s both; }}
+[class*="st-key-pane"] > div:nth-child(2) {{ animation-delay:.28s; }}
+[class*="st-key-pane"] > div:nth-child(3) {{ animation-delay:.4s; }}
+[class*="st-key-pane"] > div:nth-child(4) {{ animation-delay:.52s; }}
+[class*="st-key-pane"] > div:nth-child(n+5) {{ animation-delay:.6s; }}
 @keyframes rowin {{ from {{ opacity:0; transform:translateY(8px); }} to {{ opacity:1; transform:none; }} }}
 /* the rocket's flight between cards: a nudge, a loop-the-loop, then into the next card (path set inline) */
 .rail .rra {{ position:absolute; right:{CHIP_W + 6 + 4 + RR_W // 2}px; width:0; height:0; z-index:3; }}
@@ -1375,12 +1375,12 @@ BW = 48                         # astronaut sprite box (16x16 pixels of 3px); hi
 # letters he can stand on, in "Launch your first": centre x -> (letter index, top of the letter)
 SPOT = {15: (0, 9), 81: (2, 22), 185: (5, 9), 264: (8, 21), 327: (10, 22), 357: (12, 9), 392: (14, 22),
         417: (15, 21), 443: (16, 14)}
-STEPS_XY = [(470, 8), (490, -6), (510, -20), (530, -34)]          # 3D stair treads: front-left x, top
-STEP_W, DEP = 20, (9, -7)                                          # tread width, depth offset (towards top right)
-PAD = (550, -48)                                                   # launch pad: front-left corner of its top
-RK_W, RK_H = 38, 62             # the rocket, bigger than him
-RK_X, RK_Y = 586, -50           # where the rocket stands (its base), upright in the middle of the pad
-FLY = "M0 0 C 0 -70 100 -170 300 -250"   # flight path: straight up off the pad, then away to the north-east
+STEPS_XY = [(462, 8), (480, -6), (498, -20), (516, -34)]          # 3D stair treads: front-left x, top
+STEP_W, DEP = 18, (8, -6)                                          # tread width, depth offset (towards top right)
+PAD = (534, 600, -48)                                              # launch pad block: from x, to x, top
+RK_S = 60                       # pixel rocket sprite box (20x20 pixels of 3px); body is 45px tall
+RK_X, RK_Y = 582, -51           # where the rocket stands (its base), upright on the pad
+FLY = [(0, 0), (0, -70), (100, -170), (300, -250)]   # flight: straight up off the pad, then away north-east
 
 
 def _hero_css() -> str:
@@ -1429,7 +1429,7 @@ def _hero_css() -> str:
     scopes.append((t + .1, t + 1.5)); t = hold(t, 392, 1.6)
     t = hop(t, sp(392), sp(417), h=26)
     waves += [(t + .1, t + .4), (t + .6, t + .9), (t + 1.1, t + 1.35)]; t = hold(t, 417, 1.45)
-    pts = [sp(417)] + [(x + STEP_W / 2 + DEP[0] / 2, y + DEP[1] / 2) for x, y in STEPS_XY] + [(PAD[0] + 16, PAD[1] - 3)]
+    pts = [sp(417)] + [(x + STEP_W / 2 + DEP[0] / 2, y + DEP[1] / 2) for x, y in STEPS_XY] + [(PAD[0] + 14, PAD[2] - 3)]
     for i in range(1, len(pts)):
         t = hop(t - .28, pts[i - 1], pts[i], h=14)
     px, py = pts[-1]
@@ -1493,39 +1493,56 @@ def _hero_css() -> str:
                              f"{pc(t_ + .2)}{{transform:scale(.97,1.06)}}{pc(t_ + .34)}{{transform:none}}" for t_ in ts)
                    + "100%{transform:none}}")
 
-    # rocket: on the pad from the start, rumbles once he's in, flies off with a trail; back on the pad near the end
-    prog = [(0, 0), (.35, .06), (.7, .2), (1.2, .46), (1.7, .74), (2.2, 1.0)]
-    rk = ["0%{offset-distance:0%;opacity:1;transform:none;rotate:0deg}",
-          f"{pc(t_in + .05)}{{offset-distance:0%;rotate:0deg;transform:none}}",
-          f"{pc(t_in + .15)}{{rotate:-3deg;transform:translateY(1px)}}",
-          f"{pc(t_in + .3)}{{rotate:3deg;transform:none}}",
-          f"{pc(t_in + .45)}{{rotate:-2deg;transform:translateY(1px)}}",
-          f"{pc(t_in + .6)}{{rotate:2deg;transform:none}}"]
-    for dt, share in prog:
-        sc = 1 - .7 * share
-        op = 1 if share < .75 else max(0, 1 - (share - .75) * 4)
-        rk.append(f"{pc(t_go + dt)}{{offset-distance:{share * 100:.0f}%;rotate:0deg;opacity:{op:.2f};transform:scale({sc:.2f})}}")
+    # rocket: on the pad from the start, rumbles once he's in, flies off with a trail; back on the pad near
+    # the end. Plain transforms sampled from the flight curve, so every browser draws it the same.
+    import math
+
+    def bez(u):
+        (x0_, y0_), (x1, y1), (x2, y2), (x3, y3) = FLY
+        m = 1 - u
+        x_ = m ** 3 * x0_ + 3 * m * m * u * x1 + 3 * m * u * u * x2 + u ** 3 * x3
+        y_ = m ** 3 * y0_ + 3 * m * m * u * y1 + 3 * m * u * u * y2 + u ** 3 * y3
+        dx_ = 3 * m * m * (x1 - x0_) + 6 * m * u * (x2 - x1) + 3 * u * u * (x3 - x2)
+        dy_ = 3 * m * m * (y1 - y0_) + 6 * m * u * (y2 - y1) + 3 * u * u * (y3 - y2)
+        return x_, y_, math.degrees(math.atan2(dx_, -dy_))   # angle from straight up
+
+    prog = [(0, 0), (.35, .04), (.7, .14), (1.0, .26), (1.3, .4), (1.6, .56), (1.9, .72), (2.2, .87), (2.5, 1.0)]
+    T = lambda x_, y_, a_, s_=1: f"transform:translate({x_:.1f}px,{y_:.1f}px) rotate({a_:.1f}deg) scale({s_:.2f})"  # noqa: E731
+    rk = [f"0%{{{T(0, 0, 0)};opacity:1}}",
+          f"{pc(t_in + .05)}{{{T(0, 0, 0)}}}", f"{pc(t_in + .15)}{{{T(0, 1, -3)}}}", f"{pc(t_in + .3)}{{{T(0, 0, 3)}}}",
+          f"{pc(t_in + .45)}{{{T(0, 1, -2)}}}", f"{pc(t_in + .6)}{{{T(0, 0, 2)}}}"]
+    for dt, u in prog:
+        x_, y_, a_ = bez(u)
+        sc = 1 - .65 * u
+        op = 1 if u < .7 else max(0, 1 - (u - .7) * 3.4)
+        rk.append(f"{pc(t_go + dt)}{{{T(x_, y_, a_, sc)};opacity:{op:.2f}}}")
+    t_gone = t_go + prog[-1][0]
     back = HOP_T - 3.5
-    rk += [f"{pc(t_gone + .05)}{{offset-distance:100%;opacity:0}}",
-           f"{pc(back - .01)}{{offset-distance:100%;opacity:0}}",
-           f"{pc(back)}{{offset-distance:0%;opacity:0;transform:translateY(20px) scale(.8)}}",
-           f"{pc(back + 1)}{{offset-distance:0%;opacity:1;transform:none}}",
-           "100%{offset-distance:0%;opacity:1;transform:none}"]
-    rocket = "@keyframes hr{" + "".join(rk) + "}"
+    rk += [f"{pc(t_gone + .05)}{{{T(*bez(1), .35)};opacity:0}}",
+           f"{pc(back - .01)}{{{T(*bez(1), .35)};opacity:0}}",
+           f"{pc(back)}{{{T(0, 14, 0, .85)};opacity:0}}",
+           f"{pc(back + 1)}{{{T(0, 0, 0)};opacity:1}}",
+           f"100%{{{T(0, 0, 0)};opacity:1}}"]
+    rocket = ("@keyframes hr{" + "".join(rk) + "}"
+              + "@keyframes fire{0%{opacity:0}" + f"{pc(t_in + .1)}{{opacity:0}}{pc(t_in + .15)}{{opacity:1}}"
+              f"{pc(t_gone)}{{opacity:1}}{pc(t_gone + .05)}{{opacity:0}}100%{{opacity:0}}}}")
     stairs_anim = ("@keyframes st{0%{opacity:1}" + f"{pc(t_gone + .5)}{{opacity:1}}{pc(t_gone + 1.6)}{{opacity:0}}"
                    f"{pc(back - 1)}{{opacity:0}}{pc(back + .5)}{{opacity:1}}100%{{opacity:1}}}}")
 
+    # trail: little mint dashes left along the curve as the rocket passes, fading behind it
     puffs = []
-    n = 14
+    n = 16
     for i in range(1, n + 1):
-        share = i / (n + 1) * .9
-        for (ta, sa), (tb, sb) in zip(prog, prog[1:]):
-            if sa <= share <= sb:
-                tp = t_go + ta + (share - sa) / (sb - sa) * (tb - ta)
+        u = i / (n + 1) * .85
+        for (ta, ua), (tb, ub) in zip(prog, prog[1:]):
+            if ua <= u <= ub:
+                tp = t_go + ta + (u - ua) / (ub - ua) * (tb - ta)
                 break
-        puffs.append(f".hero .tp{i}{{offset-distance:{share * 100:.1f}%;animation:tp{i} {HOP_T}s linear infinite}}"
-                     f"@keyframes tp{i}{{0%,{pc(tp - .01)}{{opacity:0}}{pc(tp)}{{opacity:.9}}"
-                     f"{pc(tp + 1.3)}{{opacity:0}}100%{{opacity:0}}}}")
+        x_, y_, a_ = bez(u)
+        puffs.append(f".hero .tp{i}{{left:{RK_X + x_:.1f}px;top:{RK_Y + y_ + 4:.1f}px;transform:translate(-50%,-50%) "
+                     f"rotate({a_ + 90:.0f}deg);animation:tp{i} {HOP_T}s linear infinite}}"
+                     f"@keyframes tp{i}{{0%,{pc(tp + .05)}{{opacity:0}}{pc(tp + .1)}{{opacity:.9}}"
+                     f"{pc(tp + 1.4)}{{opacity:0}}100%{{opacity:0}}}}")
 
     stairs = _stairs_uri()
     return (".hero h1{position:relative}"
@@ -1539,16 +1556,15 @@ def _hero_css() -> str:
             f".hero .stairs{{position:absolute;left:{SX0}px;top:{SY0}px;width:{SW}px;height:{SH}px;"
             f"background:url(\"{stairs}\") no-repeat;background-size:100% 100%;z-index:4;pointer-events:none;"
             f"animation:st {HOP_T}s linear infinite}}"
-            f".hero .fly{{position:absolute;left:{RK_X}px;top:{RK_Y}px;width:0;height:0;z-index:3;pointer-events:none}}"
-            f".hero .hr{{position:absolute;left:0;top:0;width:{RK_W}px;height:{RK_H}px;"
-            f"background-size:100% 100%;offset-path:path('{FLY}');offset-rotate:auto 90deg;offset-anchor:50% 85%;"
-            f"animation:hr {HOP_T}s linear infinite}}"
-            f".hero .tp{{position:absolute;left:0;top:0;width:8px;height:3px;border-radius:2px;background:{MINT};"
-            f"offset-path:path('{FLY}');offset-rotate:auto;offset-anchor:50% 50%;opacity:0}}"
+            f".hero .hr{{position:absolute;left:{RK_X - RK_S / 2:.0f}px;top:{RK_Y - RK_S + 15}px;width:{RK_S}px;height:{RK_S}px;"
+            f"transform-origin:{RK_S / 2:.0f}px {RK_S - 15}px;z-index:3;pointer-events:none;animation:hr {HOP_T}s linear infinite}}"
+            f".hero .hr img{{position:absolute;inset:0;width:{RK_S}px;height:{RK_S}px;image-rendering:pixelated}}"
+            f".hero .hr .fire{{opacity:0;animation:fire {HOP_T}s linear infinite}}"
+            f".hero .tp{{position:absolute;width:6px;height:3px;background:{MINT};opacity:0;z-index:2;pointer-events:none}}"
             + buddy + poses + letter + rocket + stairs_anim + "".join(puffs) + STARS_CSS)
 
 
-SX0, SY0, SW, SH = 455, -80, 200, 140   # the stairs drawing's box, in heading coordinates
+SX0, SY0, SW, SH = 450, -70, 170, 130   # the stairs drawing's box, in heading coordinates
 BASE = 56                                # baseline of "first"
 
 
@@ -1564,17 +1580,12 @@ def _stairs_uri() -> str:
         shapes.append(f"<polygon points='{P([(x2, ty), (x2 + dx, ty + dy), (x2 + dx, BASE + dy), (x2, BASE)])}' fill='{side}' {line}/>")
         shapes.append(f"<polygon points='{P([(x, ty), (x2, ty), (x2 + dx, ty + dy), (x + dx, ty + dy)])}' fill='{top}' {line}/>")
         shapes.append(f"<polygon points='{P([(x, ty), (x2, ty), (x2, BASE), (x, BASE)])}' fill='{front}' {line}/>")
-    # the pad: a slab tilted up towards the top right
-    px, py = PAD
-    pw = 58
-    a_, b_, c_, d_ = (px, py), (px + pw, py), (px + pw + dx * 2, py + dy * 2), (px + dx * 2, py + dy * 2)
-    shapes.append(f"<polygon points='{P([b_, c_, (c_[0], c_[1] + 7), (b_[0], b_[1] + 7)])}' fill='{side}' {line}/>")
-    shapes.append(f"<polygon points='{P([a_, b_, c_, d_])}' fill='{top}' {line}/>")
-    shapes.append(f"<polygon points='{P([a_, b_, (b_[0], b_[1] + 7), (a_[0], a_[1] + 7)])}' fill='{front}' {line}/>")
-    shapes.append(f"<line x1='{a_[0] - SX0}' y1='{a_[1] - SY0}' x2='{b_[0] - SX0}' y2='{b_[1] - SY0}' "
-                  f"stroke='%2368DCAF' stroke-width='2'/>")
-    # a thin strut under the pad
-    shapes.append(f"<polygon points='{P([(px + 30, py - 4), (px + 35, py - 5), (px + 35, BASE), (px + 30, BASE)])}' fill='{front}' {line}/>")
+    # the pad: a wider block at the top of the stairs, same soft 3D as the steps, mint edge on top
+    x, x2, ty = PAD
+    shapes.append(f"<polygon points='{P([(x2, ty), (x2 + dx, ty + dy), (x2 + dx, BASE + dy), (x2, BASE)])}' fill='{side}' {line}/>")
+    shapes.append(f"<polygon points='{P([(x, ty), (x2, ty), (x2 + dx, ty + dy), (x + dx, ty + dy)])}' fill='{top}' {line}/>")
+    shapes.append(f"<polygon points='{P([(x, ty), (x2, ty), (x2, BASE), (x, BASE)])}' fill='{front}' {line}/>")
+    shapes.append(f"<line x1='{x - SX0 + 1}' y1='{ty - SY0 + 1}' x2='{x2 - SX0 - 1}' y2='{ty - SY0 + 1}' stroke='%2368DCAF' stroke-width='2'/>")
     svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {SW} {SH}'>" + "".join(shapes) + "</svg>")
     return "data:image/svg+xml;utf8," + svg.replace("<", "%3C").replace(">", "%3E")
 
@@ -1691,8 +1702,8 @@ def map_html() -> str:
             f'<h1><div class="stairs"></div>'
             f'<div class="hb"><img class="p0" src="{sprite_uri("guy16")}" alt=""><img class="p1" src="{sprite_uri("wave16")}" alt="">'
             f'<img class="p2" src="{sprite_uri("scope16")}" alt=""></div>'
-            f'<div class="fly"><div class="hr" style="background-image:url(&quot;{svg_uri(ROCKET_SVG)}&quot;)"></div>'
-            + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 15)) + '</div>'
+            f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
+            + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 17)) +
             f'{LETTERS}<span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'
             f'<p>Seven short missions, from something that annoys you to a page you can show people. '
             f'Click a stop to begin.</p>'
@@ -1809,6 +1820,23 @@ if ss.view == "map":
     st.stop()
 
 
+
+# Each card change: the card pops forward (dips back, swells towards you, settles) and its content
+# slides in from the side it came from. New animation names per step make them replay.
+_pk = f"{ss.step}{ss.dir}"
+_dx = 34 if ss.dir == "f" else -34
+st.html(f"""<style>
+.st-key-card {{ animation: pop{_pk} 1.25s cubic-bezier(.2,.75,.25,1) both !important; }}
+@keyframes pop{_pk} {{
+  0%   {{ transform: scale(.965) translateY(8px); }}
+  45%  {{ transform: scale(1.022) translateY(-6px);
+          box-shadow: 0 2px 4px rgba(20,27,52,.05), 0 30px 60px rgba(20,27,52,.16), 0 60px 110px rgba(20,27,52,.12); }}
+  100% {{ transform: none; }}
+}}
+.st-key-pane{ss.step}a{ss.dir} {{ animation: slide{_pk} 1.3s cubic-bezier(.22,.61,.36,1) both; }}
+@keyframes slide{_pk} {{ from {{ opacity:0; transform:translateX({_dx}px); filter:blur(4px); }}
+                       to {{ opacity:1; transform:none; filter:none; }} }}
+</style>""")
 
 _, left, right = st.columns([1.3, 4.4, 1.3], gap="medium")
 step = STEPS[ss.step]

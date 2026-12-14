@@ -151,3 +151,24 @@ def _poses():
 
 for _n, _g in _poses().items():
     SPRITES[_n] = ["".join(r) for r in _g]
+
+
+# A pixel rocket to match the astronaut: navy outline, white body, mint window and fins.
+_RK = ["....kkkk....",
+       "...kwwwwk...",
+       "..kwwwwwwk..",
+       "..kwwwwwwk..",
+       "..kwwkkwwk..",
+       "..kwkggkwk..",
+       "..kwkgGkwk..",
+       "..kwwkkwwk..",
+       "..kwwwwwwk..",
+       ".kkwwwwwwkk.",
+       "kgkwwwwwwkgk",
+       "kggkwwwwkggk",
+       "kggkkkkkkggk",
+       "kkk.kGGk.kkk",
+       "....kkkk...."]
+_FIRE = ["...yyyy.....", "...yggy.....", "....gg......", "....g......."]
+SPRITES["rocket"] = [r for r in _RK] + ["." * 12] * 5
+SPRITES["rocketf"] = [r for r in _RK] + ["." * 12] + ["." + f[:-1] for f in _FIRE]
