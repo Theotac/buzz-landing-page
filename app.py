@@ -655,9 +655,10 @@ st.html(f"""
 /* start page: a launch path */
 .st-key-map {{ position:relative; height:{MAP_H}px; width:{MAP_W}px !important; margin:0 auto; flex:none; gap:0; }}
 .mapart {{ position:relative; height:{MAP_H}px; }}
-.mapart .scale {{ position:absolute; inset:0; background-repeat:no-repeat; background-size:{MAP_W}px {MAP_H}px;
-  -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 14%, #000 88%, transparent 100%);
-  mask-image:linear-gradient(to bottom, transparent 0, #000 14%, #000 88%, transparent 100%); }}
+.mapart .scale {{ position:absolute; top:-10px; bottom:-10px; left:{TRAIL_X - 330}px; right:-40px;
+  background-repeat:repeat; background-size:36px 36px; background-position:center top;
+  -webkit-mask-image:radial-gradient(ellipse 55% 52% at 50% 50%, #000 35%, transparent 100%);
+  mask-image:radial-gradient(ellipse 55% 52% at 50% 50%, #000 35%, transparent 100%); }}
 .mapart .trail {{ position:absolute; inset:0; background-repeat:no-repeat; background-size:{MAP_W}px {MAP_H}px; }}
 .hero {{ position:absolute; left:0; top:160px; width:520px; color:{NAVY}; }}
 .hero h1 {{ font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-weight:800; font-size:62px; line-height:1;
@@ -679,7 +680,7 @@ st.html(f"""
 .stop .t {{ font-size:14.5px; font-weight:600; margin-top:2px; color:{NAVY}; }}
 .stop .d {{ font-size:12px; color:#7A8091; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
 .stop.here {{ border:1.5px solid {NAVY}; box-shadow: 0 2px 4px rgba(20,27,52,.06), 0 14px 30px rgba(20,27,52,.14); }}
-.stop.fresh {{ background:rgba(255,255,255,.6); box-shadow:none; }}
+.stop.fresh {{ background:#F8F7F4; box-shadow:0 1px 2px rgba(20,27,52,.04); }}
 .stop.fresh .t {{ color:#7A8091; }}
 .mra {{ position:absolute; width:0; height:0; z-index:4; pointer-events:none; }}
 .rocket {{ position:absolute; left:0; top:0; width:32px; height:53px; transform:translate(-50%,-56%); background-size:100% 100%;
@@ -1451,25 +1452,15 @@ HERO_CSS = _hero_css()
 
 
 def scale_uri() -> str:
-    """A faint grey altitude ruler behind the trail: ticks on both sides, a longer tick and a
-    hairline across at every stop."""
-    L, R = TRAIL_X - 290, TRAIL_X + 290
-    step = (NODE_Y[0] - NODE_Y[1]) / 7
-    parts = [f"<line x1='{L}' y1='{TOP_Y - 20}' x2='{L}' y2='{PAD_Y + 6}' stroke='%239AA0AE' stroke-opacity='.35' stroke-width='1'/>",
-             f"<line x1='{R}' y1='{TOP_Y - 20}' x2='{R}' y2='{PAD_Y + 6}' stroke='%239AA0AE' stroke-opacity='.35' stroke-width='1'/>"]
-    y, n = NODE_Y[0], 0
-    while y >= TOP_Y - 20:
-        major = n % 7 == 0
-        ln = 18 if major else 8
-        op = .55 if major else .35
-        parts.append(f"<line x1='{L}' y1='{y:.1f}' x2='{L + ln}' y2='{y:.1f}' stroke='%239AA0AE' stroke-opacity='{op}'/>")
-        parts.append(f"<line x1='{R - ln}' y1='{y:.1f}' x2='{R}' y2='{y:.1f}' stroke='%239AA0AE' stroke-opacity='{op}'/>")
-        if major:
-            parts.append(f"<line x1='{L + 24}' y1='{y:.1f}' x2='{R - 24}' y2='{y:.1f}' stroke='%239AA0AE' "
-                         f"stroke-opacity='.16' stroke-dasharray='2 5'/>")
-        y -= step
-        n += 1
-    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {MAP_W} {MAP_H}'>" + "".join(parts) + "</svg>")
+    """One tile of overlapping grey animal scales (like a pangolin or a fish), repeated behind the roadmap."""
+    r = 18
+    arcs = []
+    for cx, cy in [(0, 0), (2 * r, 0), (r, r), (0, 2 * r), (2 * r, 2 * r)]:
+        arcs.append(f"<path d='M{cx - r} {cy} A{r} {r} 0 0 0 {cx + r} {cy}' fill='none' stroke='%238C92A0' "
+                    f"stroke-opacity='.32' stroke-width='1.2'/>")
+        arcs.append(f"<path d='M{cx - r + 6} {cy} A{r - 6} {r - 6} 0 0 0 {cx + r - 6} {cy}' fill='none' "
+                    f"stroke='%238C92A0' stroke-opacity='.12' stroke-width='1'/>")
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' width='{2 * r}' height='{2 * r}'>" + "".join(arcs) + "</svg>"
     return "data:image/svg+xml;utf8," + svg.replace("<", "%3C").replace(">", "%3E")
 
 
