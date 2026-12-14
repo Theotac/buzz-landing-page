@@ -15,6 +15,8 @@ import time
 
 import streamlit as st
 
+from pixel_art import sprite_uri
+
 st.set_page_config(page_title="LearnEAI · Build your first landing page", layout="wide")
 
 CARD_H = 650  # the big card and the rail share this height so the connector lines up
@@ -140,17 +142,17 @@ PACKS = [
                    "No money needed", "Less waste, more style", "Safe local meetups"]),
 ]
 MOTIVES = ["Saving time", "Saving money", "Having fun", "Feeling confident"]
-MOTIVE_ICONS = ["⏱️", "💰", "🎉", "💪"]
-# Picture for each problem, its audiences and its benefits (same order as in PACKS).
+MOTIVE_ICONS = ["clock", "coin", "star", "flame"]
 AREA_BG = {"School": "#E8EEFF", "Friends": "#FFF0DE", "Food": "#FFE9E5", "Focus": "#EEE9FF",
            "Sport": "#E3F6EA", "Planet": "#EAF5DF"}
+# Pixel-art sprite (see pixel_art.py) for each problem, its audiences and its benefits, in PACKS order.
 ICONS = [
-    dict(p="📚", who=["🎒", "👨‍👩‍👧", "🧑‍🏫"], b=["🗓️", "🔔", "🔗", "🧩", "🤝", "🎓"]),
-    dict(p="💬", who=["🍕", "🏀", "🏡"], b=["🗳️", "✅", "⏰", "💬", "🧾", "🚪"]),
-    dict(p="🍳", who=["🧑‍🍳", "👩‍👧", "💸"], b=["📸", "⚡", "♻️", "🎬", "🛒", "⭐"]),
-    dict(p="📱", who=["📖", "🎮", "📵"], b=["⏳", "🚫", "📊", "🔥", "🎁", "💻"]),
-    dict(p="⚽", who=["🧭", "🏸", "🏟️"], b=["📍", "🎯", "💬", "🎾", "🛡️", "🆓"]),
-    dict(p="👕", who=["🛍️", "🪙", "🌍"], b=["🔄", "👗", "📈", "🤝", "🌱", "📍"]),
+    dict(p="books", who=["backpack", "people", "apple"], b=["calendar", "bell", "link", "puzzle", "people", "cap"]),
+    dict(p="chat", who=["pizza", "ball", "house"], b=["check", "people", "clock", "chat", "coin", "tag"]),
+    dict(p="pan", who=["pan", "people", "coin"], b=["camera", "bolt", "swap", "play", "cart", "star"]),
+    dict(p="phone", who=["books", "gamepad", "nosign"], b=["hourglass", "nosign", "chart", "flame", "gift", "laptop"]),
+    dict(p="ball", who=["pin", "ball", "trophy"], b=["pin", "target", "chat", "calendar", "shield", "tag"]),
+    dict(p="shirt", who=["bag", "coin", "globe"], b=["swap", "shirt", "chart", "people", "sprout", "pin"]),
 ]
 
 DEFAULTS = {
@@ -540,7 +542,11 @@ st.html(f"""
 .cap.wrap b {{ display:block; line-height:1.3; font-weight:600; }}
 .cap span {{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-left:10px; }}
 .tt.row {{ display:flex; align-items:center; gap:8px; font-size:14px; padding-right:0; }}
-.tt .em {{ font-size:18px; }}
+.px {{ width:40px; height:40px; image-rendering:pixelated; display:block; }}
+.px.sm {{ width:22px; height:22px; }}
+.vis {{ background-image: radial-gradient(rgba(20,27,52,.07) 1px, transparent 1px); background-size: 8px 8px; }}
+[class*="st-key-tile_"]:has(button:hover) .vis .px {{ animation: bob .5s steps(2) infinite alternate; }}
+@keyframes bob {{ from {{ transform:translateY(0); }} to {{ transform:translateY(-3px); }} }}
 .tile.still {{ cursor:default; }}
 .chat {{ padding:16px 18px 14px; display:flex; flex-direction:column; gap:10px; }}
 .bubble {{ align-self:flex-end; max-width:92%; background:#F2F0EC; border-radius:16px 16px 4px 16px; padding:12px 16px;
@@ -676,7 +682,7 @@ def step_inspire() -> None:
 
 
 def vis(icon: str, bg: str, h: int) -> str:
-    return f'<div class="vis" style="background:{bg};height:{h}px">{icon}</div>'
+    return f'<div class="vis" style="background:{bg};height:{h}px"><img class="px" src="{sprite_uri(icon)}" alt=""></div>'
 
 
 def cap(left: str, right: str = "", wrap: bool = False) -> str:
@@ -715,7 +721,7 @@ def step_audience() -> None:
     label("They want")
     for i, col in grid(4, 4):
         with col:
-            tile("motive", i, f'<div class="tt row"><span class="em">{MOTIVE_ICONS[i]}</span>{MOTIVES[i]}</div>',
+            tile("motive", i, f'<div class="tt row"><img class="px sm" src="{sprite_uri(MOTIVE_ICONS[i])}" alt="">{MOTIVES[i]}</div>',
                  ss.motive == MOTIVES[i], pick_motive, cls="sm")
 
 

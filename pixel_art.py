@@ -1,0 +1,110 @@
+"""Tiny pixel-art icons for the exercise tiles, drawn as character grids and rendered to SVG.
+
+Each sprite is a list of rows; every character is one pixel, coloured by PALETTE ('.' is empty).
+"""
+import base64
+from functools import lru_cache
+
+PALETTE = {
+    "k": "#141B34",  # outline (LearnEAI navy)
+    "w": "#FFFFFF", "g": "#6ED3A6", "G": "#249766", "r": "#E5533D", "o": "#F29E4C",
+    "y": "#F6C945", "b": "#4C7DF0", "B": "#A9C4FF", "p": "#8E6CEF", "P": "#F59BB5",
+    "n": "#A0673C", "s": "#F2C29B", "e": "#B9B4AA", "E": "#E4E0D8",
+}
+
+SPRITES = {
+    "books": ["..kkkkkkkk..", "..krrrrrrk..", "..kkkkkkkk..", ".kkkkkkkkk..", ".kbbbbbbbbk.",
+              ".kkkkkkkkkk.", "..kkkkkkkkk.", "..kggggggggk", "..kkkkkkkkkk"],
+    "chat": [".kkkkkkkkkk.", "kwwwwwwwwwwk", "kwwwwwwwwwwk", "kwkkwkkwkkwk", "kwwwwwwwwwwk",
+             ".kkkkkkkkkk.", "..kwk.......", "..kk........"],
+    "pan": ["...kkkkk....", "..keeeeek...", ".keewwweek..", ".kewwyywek..", ".kewwyywek..",
+            ".keewwweek..", "..keeeeekkkk", "...kkkkk.nnn"],
+    "phone": ["...kkkkkk...", "...kbbbbk...", "...kbBbbk...", "...kbbBbk...", "...kbbbbk...",
+              "...kbbbbk...", "...kbbbbk...", "...kkkkkk...", "...kkekkk...", "...kkkkkk..."],
+    "ball": ["...kkkkkk...", "..kwwkkwwk..", ".kwwkkkkwwk.", ".kwwwkkwwwk.", ".kkwwwwwwkk.", ".kkkwwwwkkk.", ".kkwwwwwwkk.", ".kwwwkkwwwk.", "..kwkkkkwk..", "...kkkkkk..."],
+    "shirt": ["..kkk..kkk..", ".kbbbkkbbbk.", "kbbbbbbbbbbk", "kbbkbbbbkbbk", ".kkkbbbbkkk.",
+              "...kbbbbk...", "...kbbbbk...", "...kbbbbk...", "...kkkkkk..."],
+    "calendar": ["..k....k....", ".kkkkkkkkkk.", ".krrrrrrrrk.", ".kkkkkkkkkk.", ".kwwwwwwwwk.",
+                 ".kwkwkwkwwk.", ".kwwwwwwwwk.", ".kwkwkwgggk.", ".kwwwwwgggk.", ".kkkkkkkkkk."],
+    "bell": [".....kk.....", "....kyyk....", "...kyyyyk...", "..kyyyyyyk..", "..kyyyyyyk..",
+             "..kyyyyyyk..", ".kyyyyyyyyk.", "kkkkkkkkkkkk", ".....kk....."],
+    "link": ["....k..k....", "....k..k....", "...kkkkkk...", "...kggggk...", "...kggggk...", "....kggk....", ".....kk.....", ".....kk.....", ".....kkkkk.."],
+    "puzzle": ["....kk......", "...kggk.....", ".kkkggkkkk..", ".kggggggggk.", ".kggggggggkk",
+               ".kgggggggggk", ".kggggggggkk", ".kggggggggk.", ".kkkkggkkkk.", "....kk......"],
+    "people": ["..kkk..kkk..", ".ksssk.ksssk", ".ksssk.ksssk", "..kkk..kkk..", ".kbbbkkpppk.",
+               "kbbbbkpppppk", "kbbbbkpppppk", "kkkkkkkkkkkk"],
+    "cap": [".....kk.....", "...kkkkkk...", ".kkkkkkkkkk.", "kkkkkkkkkkky", ".kkkkkkkkk.y", "...kppppk..y", "...kppppk..y", "...kkkkkk.yy"],
+    "check": ["kkkkkkkkkk..", "kwwwwwwwwk..", "kwwwwwwwkg..", "kwwwwwwkgk..", "kwgwwwkgkk..",
+              "kwkgwkgkwk..", "kwwkggkwwk..", "kwwwkkwwwk..", "kkkkkkkkkk.."],
+    "clock": ["...kkkkkk...", "..kwwwwwwk..", ".kwwwkwwwwk.", ".kwwwkwwwwk.", ".kwwwkwwwwk.",
+              ".kwwwkkkkwk.", ".kwwwwwwwwk.", "..kwwwwwwk..", "...kkkkkk..."],
+    "coin": ["...kkkkkk...", "..kyyyyyyk..", ".kyyykkyyyk.", ".kyykyyyyyk.", ".kyyykkyyyk.",
+             ".kyyyyykyyk.", ".kyyykkyyyk.", "..kyyyyyyk..", "...kkkkkk..."],
+    "camera": ["....kkk.....", ".kkkkkkkkkk.", ".keeeeeeeek.", ".keekkkkeek.", ".keekbbkeek.",
+               ".keekbbkeek.", ".keekkkkeek.", ".keeeeeeeek.", ".kkkkkkkkkk."],
+    "bolt": ["......kkkk..", ".....kyyk...", "....kyyk....", "...kyyk.....", "..kyyyyyyk..", "..kkkkyyk...", ".....kyk....", "....kyk.....", "...kyk......", "...kk......."],
+    "swap": ["....k.......", "...kgk......", "..kgggkkkk..", "...kgggggk..", "....k....k..",
+             "..k....k....", "..kgggggk...", "..kkkkgggk..", "......kgk...", ".......k...."],
+    "play": [".kkkkkkkkkk.", "krrrrrrrrrrk", "krrrwrrrrrrk", "krrrwwrrrrrk", "krrrwwwrrrrk",
+             "krrrwwrrrrrk", "krrrwrrrrrrk", "krrrrrrrrrrk", ".kkkkkkkkkk."],
+    "cart": ["k...........", "kk..........", ".kkkkkkkkkk.", ".kgggggggk..", ".kgggggggk..",
+             "..kgggggk...", "..kkkkkkk...", "...k...k....", "..kkk.kkk..."],
+    "star": [".....kk.....", "....kyyk....", "....kyyk....", "kkkkyyyykkkk", ".kyyyyyyyyk.",
+             "..kyyyyyyk..", "..kyykkyyk..", ".kyk....kyk.", ".kk......kk."],
+    "hourglass": [".kkkkkkkkkk.", "..kwwwwwwk..", "...kyyyyk...", "....kyyk....", "....kyyk....",
+                  "...kwwwwk...", "..kwyyyywk..", ".kkkkkkkkkk."],
+    "nosign": ["...rrrrrr...", "..rrwwwwrr..", ".rrrwwwwwrr.", ".rwrrwwwwwr.", ".rwwrrwwwwr.",
+               ".rwwwrrwwwr.", ".rwwwwrrwwr.", ".rwwwwwrrwr.", ".rrwwwwwrrr.", "..rrwwwwrr..",
+               "...rrrrrr..."],
+    "chart": [".........kk.", ".........kgk", ".....kk..kgk", ".....kbk.kgk", ".kk..kbk.kgk",
+              ".kpk.kbk.kgk", ".kpk.kbk.kgk", "kkkkkkkkkkkk"],
+    "flame": [".....k......", "....kok.....", "....kook....", "...koook.k..", "..kooyookok.",
+              "..koyyyook..", "..koyyyyok..", "..koyyyyok..", "...koyyok...", "....kkkk...."],
+    "gift": ["...kk.kk....", "....kkk.....", ".kkkkkkkkkk.", ".kppppyppppk", ".kkkkkykkkkk",
+             ".kppppypppk.", ".kppppypppk.", ".kppppypppk.", ".kkkkkkkkkk."],
+    "laptop": ["..kkkkkkkk..", "..kbbbbbbk..", "..kbBbbbbk..", "..kbbbbbbk..", "..kkkkkkkk..",
+               ".keeeeeeeek.", "kkkkkkkkkkkk"],
+    "pin": ["...kkkkk....", "..krrrrrk...", ".krrwwwrrk..", ".krrwwwrrk..", ".krrrrrrrk..",
+            "..krrrrrk...", "...krrrk....", "....krk.....", ".....k......"],
+    "target": ["..kkkkkkkk..", ".krrrrrrrrk.", ".krwwwwwwrk.", ".krwrrrrwrk.", ".krwrkkrwrk.",
+               ".krwrkkrwrk.", ".krwrrrrwrk.", ".krwwwwwwrk.", ".krrrrrrrrk.", "..kkkkkkkk.."],
+    "shield": [".kkkkkkkkkk.", ".kbbbbbbbbk.", ".kbbbwwbbbk.", ".kbbwwwwbbk.", ".kbbbwwbbbk.",
+               "..kbbbbbbk..", "...kbbbbk...", "....kbbk....", ".....kk....."],
+    "tag": ["....kkkkkkk.", "...kyyyyyyk.", "..kyykyyyyk.", ".kyyyyyyyyk.", "kyyyyyyyyyk.",
+            ".kyyyyyyyyk.", "..kyyyyyyyk.", "...kkkkkkkk."],
+    "sprout": ["..kk....kk..", ".kggk..kggk.", ".kgggkkgggk.", "..kkggggkk..", ".....kk.....",
+               ".....kk.....", "..kkkkkkkk..", "..knnnnnnk..", "...knnnnk...", "...kkkkkk..."],
+    "backpack": ["....kkkk....", "...k....k...", "..kkkkkkkk..", ".koooooooook", ".kookkkkook.",
+                 ".kooooooook.", ".kookkkkook.", ".kooooooook.", ".kkkkkkkkkk."],
+    "apple": ["......kk....", ".....kG.....", "..kkk.kkk...", ".krrrkrrrk..", "krrwrrrrrrk.",
+              "krrrrrrrrrk.", "krrrrrrrrrk.", ".krrrrrrrk..", "..kkk.kkk..."],
+    "pizza": ["kkkkkkkkkkkk", "kooooooooook", ".kyyryyyryk.", "..kyyyyyyk..", "...kyryyk...",
+              "....kyyk....", ".....kk....."],
+    "house": [".....kk.....", "....krrk....", "...krrrrk...", "..krrrrrrk..", ".krrrrrrrrk.",
+              "kkkkkkkkkkkk", ".kwwwwwwwwk.", ".kwbbwwkkwk.", ".kwbbwwknwk.", ".kwwwwwknwk.",
+              ".kkkkkkkkkk."],
+    "gamepad": ["..kkkkkkkk..", ".kppppppppk.", "kppkppppprpk", "kpkkkpprpppk", "kppkpppppppk",
+                "kpppkkkkpppk", ".kppk..kppk.", "..kk....kk.."],
+    "trophy": [".kkkkkkkkkk.", "kkyyyyyyyykk", "k.kyyyyyyk.k", ".kkyyyyyykk.", "...kyyyyk...",
+               "....kyyk....", ".....kk.....", "....kyyk....", "...kkkkkk..."],
+    "globe": ["...kkkkkk...", "..kbbggbbk..", ".kbggggbbbk.", ".kbbgggbbgk.", ".kbbbgbbggk.",
+              ".kbbbbbbggk.", ".kggbbbbbbk.", "..kggbbbbk..", "...kkkkkk..."],
+    "bag": ["....kkkk....", "...k....k...", "..kkkkkkkk..", "..kPPPPPPk..", "..kPPPPPPk..",
+            "..kPPPPPPk..", "..kPPPPPPk..", "..kkkkkkkk.."],
+}
+
+
+@lru_cache(maxsize=None)
+def sprite_uri(name: str) -> str:
+    """The sprite as an SVG data URI, padded to a centred 12x12 square with crisp pixels."""
+    rows = SPRITES[name]
+    size = max(12, len(rows), max(len(r) for r in rows))
+    top = (size - len(rows)) // 2
+    rects = []
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch in PALETTE:
+                rects.append(f"<rect x='{x}' y='{y + top}' width='1.02' height='1.02' fill='{PALETTE[ch]}'/>")
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {size} {size}' "
+           f"shape-rendering='crispEdges'>{''.join(rects)}</svg>")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
