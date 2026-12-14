@@ -47,6 +47,7 @@ STOPS = [(TRAIL_X + 44 + STOP_W // 2 if i % 2 == 0 else TRAIL_X - 44 - STOP_W //
 
 FLY_S = 0.9  # seconds the rocket takes to fly between stops on the overview
 CHIP_H = 44
+LOOP_S = 1.9  # seconds for the rail rocket's loop between cards
 RR_W, RR_H = 38, 23  # the small rocket on the exercise screen's connector
 CHIP_W = 172
 CHIP_Y = [28 + i * (CARD_H - 56 - CHIP_H) / (len(STEPS) - 1) for i in range(len(STEPS))]
@@ -669,9 +670,16 @@ st.html(f"""
 [class*="st-key-pane"] > div:nth-child(4) {{ animation-delay:.24s; }}
 [class*="st-key-pane"] > div:nth-child(n+5) {{ animation-delay:.3s; }}
 @keyframes rowin {{ from {{ opacity:0; transform:translateY(8px); }} to {{ opacity:1; transform:none; }} }}
-.rail .rr.fly {{ animation: railfly 1s cubic-bezier(.45,0,.2,1) both; }}
-@keyframes railfly {{ from {{ transform:translateY(var(--dy)); }} to {{ transform:none; }} }}
-.rail .wire.fade {{ animation: wirein .9s .35s ease both; }}
+/* the rocket's flight between cards: a nudge, a loop-the-loop, then into the next card (path set inline) */
+.rail .rra {{ position:absolute; right:{CHIP_W + 6 + 4 + RR_W // 2}px; width:0; height:0; z-index:3; }}
+.rail .rra .rr {{ right:auto; left:0; top:0; margin:0; }}
+.rail .rra .rr:not(.fly) {{ transform:translate(-50%,-50%); }}
+.rail .rr.fly {{ offset-rotate:auto; offset-anchor:center; animation: loopfly {LOOP_S}s cubic-bezier(.45,.05,.3,1) both; }}
+@keyframes loopfly {{ 0% {{ offset-distance:0%; transform:scale(1); }} 45% {{ transform:scale(1.3); }}
+  100% {{ offset-distance:100%; transform:scale(1); }} }}
+.rail .trail {{ position:absolute; pointer-events:none; background-size:100% 100%; animation: trailfade {LOOP_S + 1.2}s ease both; }}
+@keyframes trailfade {{ 0%, 70% {{ opacity:1; }} 100% {{ opacity:0; }} }}
+.rail .wire.fade {{ animation: wirein .8s {LOOP_S - .4}s ease both; }}
 @keyframes wirein {{ from {{ opacity:0; }} to {{ opacity:1; }} }}
 
 /* practice tasks */
@@ -1025,6 +1033,19 @@ def is_done(i: int) -> bool:
     return bool(STEP_KEYS[i]) and all(filled(k) for k in STEP_KEYS[i])
 
 
+def loop_path(dy: float) -> str:
+    """Flight path from the old card (dy above or below) to the new one at (0, 0): nudge forward,
+    swing back towards the big card, loop once, then fly nose-first into the new card."""
+    sgn = 1 if dy < 0 else -1          # +1: the new card is further down
+    m = dy / 2                          # loop halfway between the two cards
+    sweep = 1 if sgn == 1 else 0
+    r = 19
+    return (f"M 0 {dy:.0f} C 26 {dy:.0f} 22 {dy + sgn * 26:.0f} -6 {dy + sgn * 28:.0f} "
+            f"C -30 {dy + sgn * 30:.0f} -34 {m - sgn * 28:.0f} -34 {m:.0f} "
+            f"a {r} {r} 0 1 {sweep} {-2 * r} 0 a {r} {r} 0 1 {sweep} {2 * r} 0 "
+            f"C -34 {m + sgn * abs(m) * .75:.0f} -26 0 0 0")
+
+
 def rail_html(active: int) -> str:
     n = len(STEPS)
     chip_h, ys = CHIP_H, CHIP_Y
@@ -1048,10 +1069,25 @@ def rail_html(active: int) -> str:
            f"<animate attributeName='stroke-dashoffset' from='40' to='0' dur='3.5s' repeatCount='indefinite'/></path></svg>")
     uri = "data:image/svg+xml;utf8," + raw.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
     moved = ss.rail_from is not None and ss.rail_from != active
-    fly = f' fly" style="--dy:{ys[ss.rail_from] - ys[active]:.0f}px;' if moved else '" style="'
+    fly, trail = '" style="', ""
+    if moved:
+        dy = ys[ss.rail_from] - ys[active]
+        d = loop_path(dy)
+        x0, y0b, w, h = -90, min(dy, 0) - 40, 150, abs(dy) + 80
+        tsvg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{x0} {y0b:.0f} {w} {h:.0f}'>"
+                f"<defs><mask id='m'><path d='{d}' fill='none' stroke='#fff' stroke-width='8' pathLength='1' "
+                f"stroke-dasharray='1 1' stroke-dashoffset='1'><animate attributeName='stroke-dashoffset' "
+                f"values='1;0' dur='{LOOP_S}s' fill='freeze' calcMode='spline' keyTimes='0;1' keySplines='.45 .05 .3 1'/>"
+                f"</path></mask></defs><path d='{d}' fill='none' stroke='#3FBF87' stroke-width='2.5' "
+                f"stroke-linecap='round' stroke-dasharray='5 8' mask='url(#m)'/></svg>")
+        turi = "data:image/svg+xml;utf8," + tsvg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+        trail = (f'<div class="trail" style="left:{x0}px;top:{y0b:.0f}px;width:{w}px;height:{h:.0f}px;'
+                 f'background-image:url(&quot;{turi}&quot;)"></div>')
+        fly = f' fly" style="offset-path:path(\'{d}\');'
     svg = (f'<div class="wire{" fade" if moved else ""}" style="background-image:url(&quot;{uri}&quot;)"></div>'
            f'<div class="dot" style="left:0;top:{y0:.0f}px"></div>'
-           f'<div class="rr{fly}top:{y1:.0f}px;background-image:url(&quot;{svg_uri(ROCKET_RIGHT)}&quot;)"></div>')
+           f'<div class="rra" style="top:{y1:.0f}px">{trail}<div class="rr{fly}'
+           f'background-image:url(&quot;{svg_uri(ROCKET_RIGHT)}&quot;)"></div></div>')
 
     done = sum(is_done(i) for i in range(n))
     pct = round(100 * done / n)
