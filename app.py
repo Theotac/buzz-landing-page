@@ -63,9 +63,9 @@ STYLES = {
                   head="'Inter', system-ui, sans-serif", hw=700, ls="-0.04em", radius="999px", center=True,
                   glow="", btn_extra="", cta="Try it free",
                   feat="background:#F5F5F7;border-radius:18px;padding:16px;"),
-    "Night": dict(ref="linear.app", bg="#0B0C10", ink="#F2F3F5", sub="#9BA0AC", accent="#8B7CF6",
+    "Night": dict(ref="raycast.com", bg="#0B0C10", ink="#F2F3F5", sub="#9BA0AC", accent="#FF6363",
                   head="'Inter', system-ui, sans-serif", hw=600, ls="-0.045em", radius="8px", center=True,
-                  glow="radial-gradient(60% 55% at 50% 0%, rgba(139,124,246,.38), transparent 70%),",
+                  glow="radial-gradient(60% 55% at 50% 0%, rgba(255,99,99,.30), transparent 70%),",
                   btn_extra="", cta="Start building  →",
                   feat="background:#15171E;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:16px;"),
     "Playful": dict(ref="duolingo.com", bg="#FFFFFF", ink="#3C3C3C", sub="#777777", accent="#58CC02",
@@ -583,10 +583,15 @@ INSPO_DIR = Path(__file__).parent / "inspo"
 
 
 @st.cache_data
+def _b64(path: str, mtime: float) -> str:
+    return base64.b64encode(Path(path).read_bytes()).decode()
+
+
 def inspo_src(ref: str) -> str:
-    """Screenshot of the real site (taken once, saved in inspo/) as an inline image."""
+    """Screenshot of the real site (taken once, saved in inspo/) as an inline image.
+    Cached per file version, so a retaken screenshot shows up straight away."""
     f = INSPO_DIR / f"{ref.split('.')[0]}.jpg"
-    return "data:image/jpeg;base64," + base64.b64encode(f.read_bytes()).decode()
+    return "data:image/jpeg;base64," + _b64(str(f), f.stat().st_mtime)
 
 
 def step_inspire() -> None:
