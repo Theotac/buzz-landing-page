@@ -47,7 +47,7 @@ STOPS = [(TRAIL_X + 44 + STOP_W // 2 if i % 2 == 0 else TRAIL_X - 44 - STOP_W //
 
 FLY_S = 0.9  # seconds the rocket takes to fly between stops on the overview
 CHIP_H = 44
-LOOP_S = 1.9  # seconds for the rail rocket's loop between cards
+LOOP_S = 1.6  # seconds for the rail rocket's loop between cards
 RR_W, RR_H = 38, 23  # the small rocket on the exercise screen's connector
 CHIP_W = 172
 CHIP_Y = [28 + i * (CARD_H - 56 - CHIP_H) / (len(STEPS) - 1) for i in range(len(STEPS))]
@@ -675,7 +675,7 @@ st.html(f"""
 .rail .rra .rr {{ right:auto; left:0; top:0; margin:0; }}
 .rail .rra .rr:not(.fly) {{ transform:translate(-50%,-50%); }}
 .rail .rr.fly {{ offset-rotate:auto; offset-anchor:center; animation: loopfly {LOOP_S}s cubic-bezier(.45,.05,.3,1) both; }}
-@keyframes loopfly {{ 0% {{ offset-distance:0%; transform:scale(1); }} 45% {{ transform:scale(1.3); }}
+@keyframes loopfly {{ 0% {{ offset-distance:0%; transform:scale(1); }} 50% {{ transform:scale(1.15); }}
   100% {{ offset-distance:100%; transform:scale(1); }} }}
 .rail .trail {{ position:absolute; pointer-events:none; background-size:100% 100%; animation: trailfade {LOOP_S + 1.2}s ease both; }}
 @keyframes trailfade {{ 0%, 70% {{ opacity:1; }} 100% {{ opacity:0; }} }}
@@ -1034,16 +1034,13 @@ def is_done(i: int) -> bool:
 
 
 def loop_path(dy: float) -> str:
-    """Flight path from the old card (dy above or below) to the new one at (0, 0): nudge forward,
-    swing back towards the big card, loop once, then fly nose-first into the new card."""
-    sgn = 1 if dy < 0 else -1          # +1: the new card is further down
-    m = dy / 2                          # loop halfway between the two cards
-    sweep = 1 if sgn == 1 else 0
-    r = 19
-    return (f"M 0 {dy:.0f} C 26 {dy:.0f} 22 {dy + sgn * 26:.0f} -6 {dy + sgn * 28:.0f} "
-            f"C -30 {dy + sgn * 30:.0f} -34 {m - sgn * 28:.0f} -34 {m:.0f} "
-            f"a {r} {r} 0 1 {sweep} {-2 * r} 0 a {r} {r} 0 1 {sweep} {2 * r} 0 "
-            f"C -34 {m + sgn * abs(m) * .75:.0f} -26 0 0 0")
+    """Flight from the old card (dy above or below) to the new one at (0, 0), like the rocket on
+    learneai.com: leave nose-first, swoop out in one wide S-curve, glide into the new card."""
+    sgn = 1 if dy < 0 else -1            # +1: the new card is further down
+    m, k = dy / 2, abs(dy) * .38
+    out = -min(110, 55 + abs(dy) * .12)  # how far the swoop bulges out towards the big card
+    return (f"M 0 {dy:.0f} C 42 {dy:.0f} {out:.0f} {m - sgn * k:.0f} {out:.0f} {m:.0f} "
+            f"C {out:.0f} {m + sgn * k:.0f} -48 0 0 0")
 
 
 def rail_html(active: int) -> str:
@@ -1073,13 +1070,13 @@ def rail_html(active: int) -> str:
     if moved:
         dy = ys[ss.rail_from] - ys[active]
         d = loop_path(dy)
-        x0, y0b, w, h = -90, min(dy, 0) - 40, 150, abs(dy) + 80
+        x0, y0b, w, h = -130, min(dy, 0) - 40, 190, abs(dy) + 80
         tsvg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{x0} {y0b:.0f} {w} {h:.0f}'>"
                 f"<defs><mask id='m'><path d='{d}' fill='none' stroke='#fff' stroke-width='8' pathLength='1' "
-                f"stroke-dasharray='1 1' stroke-dashoffset='1'><animate attributeName='stroke-dashoffset' "
-                f"values='1;0' dur='{LOOP_S}s' fill='freeze' calcMode='spline' keyTimes='0;1' keySplines='.45 .05 .3 1'/>"
-                f"</path></mask></defs><path d='{d}' fill='none' stroke='#3FBF87' stroke-width='2.5' "
-                f"stroke-linecap='round' stroke-dasharray='5 8' mask='url(#m)'/></svg>")
+                f"stroke-dasharray='.5 3' stroke-dashoffset='.5'><animate attributeName='stroke-dashoffset' "
+                f"values='.5;-.5' dur='{LOOP_S}s' fill='freeze' calcMode='spline' keyTimes='0;1' keySplines='.45 .05 .3 1'/>"
+                f"</path></mask></defs><path d='{d}' fill='none' stroke='#6ED3A6' stroke-width='2' "
+                f"stroke-linecap='round' stroke-dasharray='3 6' mask='url(#m)'/></svg>")
         turi = "data:image/svg+xml;utf8," + tsvg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
         trail = (f'<div class="trail" style="left:{x0}px;top:{y0b:.0f}px;width:{w}px;height:{h:.0f}px;'
                  f'background-image:url(&quot;{turi}&quot;)"></div>')
