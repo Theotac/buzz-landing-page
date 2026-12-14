@@ -1874,7 +1874,7 @@ def rail_html(active: int) -> str:
     done = sum(is_done(i) for i in range(n))
     pct = round(100 * done / n)
     foot = f'<div class="railfoot">{done} of {n} missions done<div class="bar"><i style="width:{pct}%"></i></div></div>'
-    return f'<div class="rail">{svg}{chips}{foot}</div>'
+    return f'<div class="rail">{svg}{chips}</div>'
 
 
 def svg_uri(raw: str) -> str:
