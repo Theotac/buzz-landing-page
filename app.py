@@ -1723,7 +1723,7 @@ def left_mission(i: int) -> None:
                 with col:
                     tile("pick", n, inner, st_["pick"] == n, m_pick, cls="wt")
         return
-    win = window(live_url() if ss.page.get("live") else "yourpage.com", student_site(w=857), .42, None,
+    win = window(live_url() if ss.page.get("live") else "yourpage.com", student_site(w=920), .42, None,
                  STYLES[ss.style or "Clean"]["bg"])
     if i == 6 and ss.page.get("live"):
         st.html(f'<div class="sofar">Live</div><div class="tile wt still draft">{win}</div>'
@@ -1731,6 +1731,8 @@ def left_mission(i: int) -> None:
                 f'<a href="https://{live_url()}" target="_blank" rel="noopener">{live_url()} ↗</a></div>')
     else:
         st.html(f'<div class="sofar">Your page so far</div><div class="tile wt still draft">{win}</div>')
+    # keep the page centred in its window, whatever width the browser gives the window
+    st.html("<style>.tile.draft .wview{display:flex;justify-content:center}.tile.draft .wview>div{flex:none}</style>")
 
 
 
@@ -1830,8 +1832,12 @@ def rail_html(active: int) -> str:
                   f'{d_.replace("1.4", "1.75") if new else ""}">{"✦" if flown else ""}</b>')
     chips = spine
     for i, s in enumerate(STEPS):
-        cls = "active" if i == active else ("done" if is_done(i) else "")
+        cls = "active" if i == active else ("done" if is_done(i) else ("" if unlocked(i) else "locked"))
         mark = "●" if i == active else ("✓" if cls == "done" else "")
+        if cls == "locked":
+            first = next(k for k in range(1, i) if not is_done(k))
+            mark = f'<em class="lk">Do {STEPS[first]["name"]} first</em>'
+
         chips += (f'<div class="chip c{i} {cls}" style="top:{ys[i]:.0f}px">'
                   f'<span class="n">{i + 1:02d}</span>{s["name"]}<span class="s">{mark}</span></div>')
 
@@ -3243,6 +3249,11 @@ with right:
         # Invisible buttons laid exactly over each small card, so the cards are clickable.
         for i, s_ in enumerate(STEPS):
             st.button(s_["name"], key=f"chip{i}", on_click=jump, args=(i,))
+        locked = [i for i in range(len(STEPS)) if not unlocked(i)]
+        st.html("<style>.rail .chip .lk{font-style:normal;font-size:10px;color:#9AA0AE;opacity:0;"
+                "transition:opacity .3s ease;white-space:nowrap}"
+                + "".join(f".st-key-rail:has(.st-key-chip{i} button:hover) .chip.c{i} .lk{{opacity:1}}"
+                          f".st-key-chip{i} button{{cursor:not-allowed}}" for i in locked) + "</style>")
 
 # The rail glide plays once per step change, not again on the next click inside the card.
 ss.rail_from = None
