@@ -455,10 +455,10 @@ def chat_log(i: int) -> list:
     if i not in ss.log:
         intro = []
         if i == 0:                       # Buzz says hi and explains the deal before the first question
-            intro = [("bot", "yo! I'm Buzz 👋 I'll help you launch your own landing page in 7 missions"),
+            intro = [("bot", "yo! I'm Buzz. I'll help you launch your own landing page in 7 missions"),
                      ("bot", "here's how it works: every mission I text you a question, you text me back, "
                              "and your page builds itself on the left"),
-                     ("bot", "finish all 7 and it's live 🚀 ready?")]
+                     ("bot", "finish all 7 and it's live. ready?")]
         ss.log[i] = intro + [("bot", CHAT[i][0]["ask"]())]
         ss.fresh = (i, 0)                # play them in one by one, with typing dots
     return ss.log[i]
@@ -2171,7 +2171,7 @@ def stars_html() -> str:
             f'<div class="twinkles">{tw}</div>')
 
 
-INTRO_T = 7.6     # seconds the opening rift-and-hello takes
+INTRO_T = 15.4     # seconds the opening rift-and-hello takes (unhurried, with a long hello)
 
 
 def intro_html() -> str:
@@ -2185,8 +2185,7 @@ def intro_html() -> str:
             f'<i class="crack" style="background-image:url(&quot;{svg_uri(cracks)}&quot;)"></i>'
             f'<i class="tear"><b>✦</b><b>✦</b><b>✦</b></i>'
             f'<span class="bzi"><img src="{sprite_uri("guy20")}" alt=""><img class="sal" src="{sprite_uri("salute20")}" alt=""></span>'
-            f'<span class="hello"><b>Hello, I\'m Buzz! 👋</b>I\'ll be your guide, and we\'ll build your website '
-            f'together.</span></span>')
+            f'<span class="hello"><b>Hello there!</b>My name is Buzz and I will be your tour guide today.</span></span>')
 
 
 INTRO_CSS = f"""
@@ -2204,49 +2203,53 @@ INTRO_CSS = f"""
 .hero .rift .tear b:nth-child(1) {{ left:8px; top:14px; }} .hero .rift .tear b:nth-child(2) {{ left:17px; top:36px; font-size:5px; }}
 .hero .rift .tear b:nth-child(3) {{ left:10px; top:50px; font-size:6px; color:#68DCAF; }}
 @keyframes tear {{
-  0% {{ transform:scale(0,0); }}
-  6% {{ transform:scale(.06,.15); }}
-  12% {{ transform:scale(.08,1.05); }}                     /* a thin glowing slit... */
-  15% {{ transform:scale(.06,.95) translateX(-2px); }}
-  18% {{ transform:scale(.09,1) translateX(2px); }}
-  24% {{ transform:scale(1.1,1.08); }}                     /* ...that rips wide open */
-  27% {{ transform:scale(.95,1); }} 30%,82% {{ transform:scale(1,1); }}
-  88% {{ transform:scale(.08,1); }} 94%,100% {{ transform:scale(0,0); }} }}
+  0.0% {{ transform:scale(0,0); }}
+  4.3% {{ transform:scale(.06,.15); }}
+  8.6% {{ transform:scale(.08,1.05); }}                     /* a thin glowing slit... */
+  10.8% {{ transform:scale(.06,.95) translateX(-2px); }}
+  12.9% {{ transform:scale(.09,1) translateX(2px); }}
+  17.2% {{ transform:scale(1.1,1.08); }}                     /* ...that rips wide open */
+  19.4% {{ transform:scale(.95,1); }} 21.5%,87.1% {{ transform:scale(1,1); }}
+  91.4% {{ transform:scale(.08,1); }} 95.7%,100.0% {{ transform:scale(0,0); }} }}
 .hero .rift .crack {{ position:absolute; left:-40px; top:-50px; width:80px; height:100px; background-size:100% 100%;
   opacity:0; animation:crack {INTRO_T}s ease forwards; filter:drop-shadow(0 0 3px rgba(104,220,175,.8)); }}
-@keyframes crack {{ 0%,20% {{ opacity:0; transform:scale(.6); }} 25% {{ opacity:1; transform:scale(1.05); }}
-  30% {{ transform:scale(1); }} 78% {{ opacity:.8; }} 86%,100% {{ opacity:0; transform:scale(.7); }} }}
+@keyframes crack {{ 0.0%,14.3% {{ opacity:0; transform:scale(.6); }} 17.9% {{ opacity:1; transform:scale(1.05); }}
+  21.5% {{ transform:scale(1); }} 84.2% {{ opacity:.8; }} 90.0%,100.0% {{ opacity:0; transform:scale(.7); }} }}
 .hero .rift .bzi {{ position:absolute; left:-36px; top:-62px; width:72px; height:72px; transform-origin:50% 91.7%;
   opacity:0; animation:bzi {INTRO_T}s cubic-bezier(.3,0,.2,1) forwards; }}
 .hero .rift .bzi img {{ position:absolute; inset:0; width:72px; height:72px; image-rendering:pixelated; }}
 .hero .rift .bzi .sal {{ opacity:0; animation:bzsal {INTRO_T}s steps(1) forwards; }}
 .hero .rift .bzi img:first-child {{ animation:bzno {INTRO_T}s steps(1) forwards; }}
-@keyframes bzsal {{ 0%,46% {{ opacity:0; }} 47%,60% {{ opacity:1; }} 61%,100% {{ opacity:0; }} }}
-@keyframes bzno {{ 0%,46% {{ opacity:1; }} 47%,60% {{ opacity:0; }} 61%,100% {{ opacity:1; }} }}
+@keyframes bzsal {{ 0.0%,33.0% {{ opacity:0; }} 33.7%,71.3% {{ opacity:1; }} 72.0%,100.0% {{ opacity:0; }} }}
+@keyframes bzno {{ 0.0%,33.0% {{ opacity:1; }} 33.7%,71.3% {{ opacity:0; }} 72.0%,100.0% {{ opacity:1; }} }}
 @keyframes bzi {{
-  0%,24% {{ opacity:0; transform:translate(0,22px) scale(.15) rotate(0); }}
-  25% {{ opacity:1; }}
-  31% {{ transform:translate(26px,-18px) scale(.9) rotate(14deg); }}       /* pops out of the rift... */
-  35% {{ transform:translate(40px,2px) scale(.75,.95) rotate(0); }}
-  42% {{ transform:translate(96px,34px) scale(2.3) rotate(-3deg); }}      /* ...and grows big */
-  45% {{ transform:translate(96px,38px) scale(2.45,2.15); }}
-  48%,58% {{ transform:translate(96px,36px) scale(2.3); }}
-  64% {{ transform:translate(96px,30px) scale(2.3) rotate(2deg); }}
-  70% {{ transform:translate(96px,36px) scale(2.3) rotate(-2deg); }}
-  76% {{ transform:translate(96px,36px) scale(2.3); opacity:1; }}
-  82% {{ transform:translate(60px,0) scale(1.05,.85); opacity:1; }}          /* back to his normal size... */
-  85% {{ transform:translate(60px,-6px) scale(.9,1.12); opacity:1; }}
-  93% {{ transform:translate(-40px,-340px) scale(1) rotate(-12deg); opacity:1; }}   /* ...and leaps up out of frame */
-  96%,100% {{ transform:translate(-60px,-400px) scale(1); opacity:0; }} }}
-.hero .rift .hello {{ position:absolute; left:186px; top:-150px; width:236px; padding:14px 16px 15px; border-radius:18px;
+  0.0%,17.2% {{ opacity:0; transform:translate(0,22px) scale(.15) rotate(0); }}
+  17.9% {{ opacity:1; }}
+  22.2% {{ transform:translate(26px,-18px) scale(.9) rotate(14deg); }}       /* pops out of the rift... */
+  25.1% {{ transform:translate(40px,2px) scale(.75,.95) rotate(0); }}
+  30.1% {{ transform:translate(96px,34px) scale(2.3) rotate(-3deg); }}      /* ...and grows big */
+  32.3% {{ transform:translate(96px,38px) scale(2.45,2.15); }}
+  34.4%,41.6% {{ transform:translate(96px,36px) scale(2.3); }}
+  74.2% {{ transform:translate(96px,30px) scale(2.3) rotate(2deg); }}
+  78.5% {{ transform:translate(96px,36px) scale(2.3) rotate(-2deg); }}
+  82.8% {{ transform:translate(96px,36px) scale(2.3); opacity:1; }}
+  87.1% {{ transform:translate(60px,0) scale(1.05,.85); opacity:1; }}          /* back to his normal size... */
+  89.2% {{ transform:translate(60px,-6px) scale(.9,1.12); opacity:1; }}
+  95.0% {{ transform:translate(-40px,-340px) scale(1) rotate(-12deg); opacity:1; }}   /* ...and leaps up out of frame */
+  97.1%,100.0% {{ transform:translate(-60px,-400px) scale(1); opacity:0; }} }}
+.hero .rift .hello {{ position:absolute; left:190px; top:-150px; width:240px; padding:13px 16px 14px; border-radius:0;
   background:#fff; color:#16203B; font-size:15px; line-height:1.4; letter-spacing:-.005em;
-  box-shadow:0 2px 6px rgba(22,32,59,.08), 0 18px 44px rgba(22,32,59,.18); transform-origin:0% 100%;
+  /* a pixel box: a 3px navy frame with notched corners, and a hard pixel drop shadow */
+  box-shadow:0 -3px 0 0 #16203B, 0 3px 0 0 #16203B, -3px 0 0 0 #16203B, 3px 0 0 0 #16203B,
+    0 9px 0 0 rgba(22,32,59,.14), 6px 6px 0 0 rgba(22,32,59,.14);
+  transform-origin:0% 100%;
   opacity:0; animation:hello {INTRO_T}s cubic-bezier(.3,1.4,.5,1) forwards; white-space:normal; }}
 .hero .rift .hello b {{ display:block; font-size:19px; font-weight:800; margin-bottom:3px; letter-spacing:-.02em; }}
-.hero .rift .hello::after {{ content:""; position:absolute; left:-7px; bottom:22px; width:16px; height:16px; background:#fff;
-  transform:rotate(45deg); border-radius:3px; }}
-@keyframes hello {{ 0%,44% {{ opacity:0; transform:scale(.4) translateY(10px); }} 49% {{ opacity:1; transform:none; }}
-  76% {{ opacity:1; transform:none; }} 81%,100% {{ opacity:0; transform:scale(.85) translateY(6px); }} }}
+.hero .rift .hello::after {{ content:""; position:absolute; left:-15px; bottom:12px; width:15px; height:15px;
+  background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M4 0h1v5H0V4h1V3h1V2h1V1h1z' fill='%2316203B'/%3E%3Cpath d='M4 1h1v3H1V3h1V2h1V1h1z' fill='%23fff'/%3E%3C/svg%3E");
+  background-size:100% 100%; image-rendering:pixelated; }}
+@keyframes hello {{ 0.0%,31.5% {{ opacity:0; transform:scale(.4) translateY(10px); }} 35.1% {{ opacity:1; transform:none; }}
+  82.8% {{ opacity:1; transform:none; }} 86.4%,100.0% {{ opacity:0; transform:scale(.85) translateY(6px); }} }}
 """
 
 
