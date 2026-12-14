@@ -646,3 +646,71 @@ def _wedge():
 
 PALETTE.update({"L": "#E4E7EC", "l": "#C3C8D1", "S": "#A6ADBA", "D": "#7C8496", "q": "#4A5366"})
 SPRITES["wedge"] = _wedge()
+
+
+# ---- the mirror scene: Buzz from behind with his arms down (and with a little pistol), and his dark twin
+PALETTE.update({"1": "#0B0C10", "2": "#26272E", "3": "#E0283C", "4": "#7A0F1E", "5": "#FFF1E6", "6": "#3A3D47"})
+
+
+def _mirror_poses():
+    back = ["........................"] * 8 + [
+        "..........kkkk..........",
+        "........kkwwwwkk........",
+        ".......kwwwwwwwwk.......",
+        ".......kwwwwwwwwk.......",
+        "......kwwwwwwwwgwk......",
+        "......kwwwwwwwwgwk......",
+        "......kwwwwwwwwwwk......",
+        ".......kwwwwwwwwk.......",
+        "........kwwwwwwk........",
+        ".......kkwEEEEwkk.......",
+        "......kwkwEggEwkwk......",
+        "......kkkwEEEEwkkk......",
+        "........kwwkkwwk........",
+        "........kkk..kkk........",
+        "........................",
+        "........................"]
+    g = [list(r) for r in back]
+    for x in range(16, 21):                  # his right arm straight out towards the mirror...
+        g[17][x], g[18][x], g[19][x] = "k", "w", "k"
+    g[18][16] = "w"; g[19][16] = "k"; g[19][17] = "k"
+    g[18][21] = "k"
+    gun = ["".join(r) for r in g]
+
+    def evil(grin):
+        sw = {"k": "1", "w": "2", "g": "3", "G": "4"}
+        e = [[sw.get(c, c) for c in r] for r in SPRITES["guy20"]]
+        for y in (12, 13, 14):               # a black visor...
+            for x in range(9, 15):
+                e[y][x] = "1"
+        e[12][10] = e[12][13] = "3"          # ...with two red eyes, slanted in
+        e[11][9] = e[11][14] = "1"
+        e[12][9] = "3"; e[12][14] = "3"
+        if grin:                             # a wide pixel grin, and little horns
+            e[13][9] = e[13][14] = "5"
+            for x in range(10, 14):
+                e[14][x] = "5"
+            e[14][11] = "3"
+            for y, x in [(6, 8), (7, 8), (7, 9), (6, 15), (7, 15), (7, 14)]:
+                e[y][x] = "3"
+        return ["".join(r) for r in e]
+    return {"backstand20": back, "backgun20": gun, "evil20": evil(False), "evilgrin20": evil(True)}
+
+
+SPRITES.update(_mirror_poses())
+assert all(len(r) == 24 for n in ("backstand20", "backgun20") for r in SPRITES[n])
+
+
+# a big chunky pistol, drawn on its own so it can be larger than his sprite box (grip at column 3, row 7)
+SPRITES["pistol"] = ["...kkkkkkkkkkkkkkk",
+                     "..khhhhhhhhhhhhhhk",
+                     "..kHHHHHHHHHHHHHHk",
+                     "..kHHkHHkHHHHHHHkk",
+                     "..kddddddddkkkkkk.",
+                     "..kddddkkddk......",
+                     "..kdddk.kdk.......",
+                     "..kdddk..kk.......",
+                     ".kdddk............",
+                     ".kdddk............",
+                     "kdddk.............",
+                     "kkkkk............."]

@@ -8,6 +8,7 @@ Run:  python3 -m streamlit run app.py
 """
 
 import base64
+import math
 import html
 from pathlib import Path
 import re
@@ -557,6 +558,7 @@ VERBS = set("""start get join try book build make learn see find grab sign downl
 show send save shop order buy ask apply begin come explore discover meet create design write check
 pick claim reserve register subscribe follow visit go open use test enjoy help share plan vote support
 donate give request talk chat call text listen view browse compare choose track study practice train
+eat drink cook taste feel stay keep fix win earn unlock hire rent sell list post upload add
 """.split())
 
 NUM = re.compile(r"\d")
@@ -731,8 +733,9 @@ def m_answer(i: int, t: str) -> None:
     if bit:                                   # keep personal details off the page
         log.append(("bot", f"That has {bit} in it. Keep it off your page. Take it out and send it again."))
         return
-    fix = spec["check"](t)
-    if fix:
+    fix = None if (i, q) in ss.nudged else spec["check"](t)
+    if fix:                                   # one push-back per question, the second try goes through
+        ss.nudged.add((i, q))
         log.append(("bot", fix))
         return
     key = spec["key"]
@@ -1957,7 +1960,39 @@ LETTERS = "".join(f'<span class="ch c{i}">{c}</span>' if c != " " else " " for i
 # letter he lands on, then jumps into his rocket and flies off into the background.
 # Letter centres and tops were measured from the rendered 62px heading.
 # --------------------------------------------------------------------------- #
-HOP_T = 110.0                   # one full loop: the launch in the first ~15s, then he just hangs around
+INTRO_T = 15.4     # seconds the opening rift-and-hello takes (unhurried, with a long hello)
+HOP_T = 225.0                   # one full loop: the launch in the first ~15s, then he just hangs around
+# the mirror scene: he slips off the heading, a black hole on the left pulls him in, a mirror throws him back
+BH = (10, 330)                  # the black hole's centre, in heading coordinates
+MW, MH = 124, 214               # the mirror: a free-standing oval mirror on two posts (a cheval mirror)
+M1 = (196, 430)                 # where the mirror appears (bottom centre), between him and the hole
+M2, M2_S = (478, 366), 1.0      # where it drifts to: up the platform, ahead of him and to his right
+LP, FS = 300, .82               # where he lands on the platform, and how small he is down there
+# the platform runs away from us to the upper right: its back and front edges are straight lines that
+# converge towards a vanishing point; it starts off-screen at the lower left
+PLAT_X = (-180, 800)
+PLAT_BACK = lambda x: 560 - .3291 * (x + 180)   # noqa: E731
+PLAT_FRONT = lambda x: 640 - .3797 * (x + 180)  # noqa: E731
+
+
+def plat_xy(u: float, v: float):
+    """A point on the platform's top: u from its near end (0) to its far end (1), v from back (0) to front (1)."""
+    x = PLAT_X[0] + (PLAT_X[1] - PLAT_X[0]) * u
+    return x, PLAT_BACK(x) + (PLAT_FRONT(x) - PLAT_BACK(x)) * v
+
+
+def plat_uv(x: float, y: float):
+    u = (x - PLAT_X[0]) / (PLAT_X[1] - PLAT_X[0])
+    return u, (y - PLAT_BACK(x)) / (PLAT_FRONT(x) - PLAT_BACK(x))
+
+
+def plat_th(u: float) -> float:
+    return 34 * (1 - .65 * u)                     # the slab's thickness, thinner into the distance
+
+
+PY = round(plat_xy(plat_uv(LP, 0)[0], .55)[1])  # his feet: a bit in front of the middle of the floor
+PLAT_BOX = (-180, 226, 1000, 470)               # the platform drawing's box: left, top, width, height
+CARD_T, DUEL_T = 14.0, 29.5       # the fight card, and the duel after it
 BW = 72                         # astronaut sprite box (24x24 pixels of 3px); his feet are 6px above its bottom
 SLOW = 1.3                      # he cruises: every hop takes this much longer than a snappy one
 LAD_X, LAD_Y0, LAD_Y1 = 470, 14, 292      # a long ladder, straight down beside the 't' of 'first', past the text
@@ -1987,6 +2022,7 @@ FLY = [(0, 0), (0, -70), (100, -170), (300, -250)]   # flight: straight up off t
 
 
 def _hero_css() -> str:
+    import math
     import random
     pc = lambda t: f"{min(max(t, 0) / HOP_T * 100, 99.99):.3f}%"  # noqa: E731
     up, down = "cubic-bezier(.2,.7,.4,1)", "cubic-bezier(.6,0,.8,.4)"
@@ -2131,6 +2167,122 @@ def _hero_css() -> str:
         lad_ev.append((t_l, t))
         return t + .6
 
+    FALL = {}
+    bst, bgn = [], []
+
+    def fall_trip(t):
+        """He jumps on the 'r' of 'your', slips off its edge and tumbles down while the page goes dark. A black
+        hole opens on the left, stops his fall and pulls him in, quicker and quicker, until a mirror appears in
+        front of it and throws him back onto a long platform. He turns his back to us to look at it: his
+        reflection is a black-and-red Buzz, who grins and grows and grows. He shoots the mirror, then slowly
+        turns back to us, the dark lifts and he leaps back up onto the heading. About 50s, all of it slow."""
+        x, y = 327, SPOT[327][1]
+        t = hop(t + .2, sp(x), sp(x), h=26)
+        t = hop(t + .4, sp(x), sp(x), h=34)
+        t = hop(t + .4, sp(x), (x + 15, y), h=30)                   # the third one lands on the very edge...
+        io = "ease-in-out"
+        at(t + .4, x + 15, y, rot=12, ease=io)                       # ...he wobbles...
+        at(t + .85, x + 16, y, rot=-10, ease=io)
+        at(t + 1.3, x + 18, y, rot=22, ease=io)
+        at(t + 1.6, x + 22, y + 4, rot=40, ease=down)                # ...and slips off
+        t += 1.6
+        FALL["dark"] = t
+        at(t + 1.0, x + 34, 130, rot=170, ease="linear")             # tumbling down, through "landing page"...
+        at(t + 2.2, x + 42, 222, rot=310, ease="cubic-bezier(.1,.6,.3,1)")
+        FALL["bh"] = t + 1.5                                         # the black hole opens while he falls
+        fx, fy = x + 46, 268
+        at(t + 3.6, fx, fy, rot=380, ease=io)                        # ...slower and slower, until it holds him
+        t += 3.6
+        at(t + 1.4, fx + 3, fy - 5, rot=392, ease=io)                # floating, slowly turning towards it
+        at(t + 2.8, fx, fy, rot=400)
+        t += 2.8
+        mx, my = M1[0] + MW / 2 + 22, M1[1] - 78                    # the mirror's face, where he will hit it
+        dur, rot0 = 7.0, 400                                        # pulled in, quicker and quicker, spinning
+        for j in range(1, 29):
+            v = j / 28
+            u = v ** 2.6
+            at(t + dur * v, fx + (mx - fx) * u, fy + (my - fy) * u - 34 * math.sin(math.pi * u),
+               1 + .3 * u, 1 - .18 * u, rot=rot0 + 760 * u ** 1.4)
+        FALL["mirror"] = t + dur - 2.0                               # the mirror appears just before he gets there
+        t += dur
+        FALL["hit"] = t
+        rhit = rot0 + 760
+        at(t + .14, mx + 6, my, .62, 1.22, rot=rhit + 6)             # flat against the glass...
+        at(t + .3, mx + 10, my, 1, 1, rot=rhit, ease=up)
+        at(t + 1.2, (mx + LP) / 2 + 30, my - 110, .9, .9, rot=rhit - 560, ease=down)   # ...flung back, spinning the other way
+        at(t + 2.3, LP, PY, 1.14 * FS, .72 * FS)                    # ...and down onto the platform
+        at(t + 2.65, LP, PY, FS, FS)
+        FALL["plat"] = t + .6
+        FALL["land"] = t + 2.3                                      # the floor cracks under him...
+        FALL["collapse"] = t + 3.6                                  # ...and the black hole implodes, anime-style
+        t += 2.65
+        at(t + .8, LP, PY, FS, FS, rot=-9, ease=io)                  # dazed
+        at(t + 1.6, LP, PY, FS, FS, rot=6, ease=io)
+        at(t + 2.3, LP, PY, FS, FS)
+        FALL["glide"] = (FALL["hit"] + .9, t + 1.2)                  # the mirror drifts down in front of him
+        t += 2.3
+        at(t + .45, LP, PY, .15 * FS, FS, ease="ease-in")            # turns his back to us, to face it
+        bst.append((t + .45, None))
+        at(t + .9, LP, PY, FS, FS, ease="ease-out")
+        t += .9
+        FALL["refl"] = t + .8                                        # in the glass: him, but black and red
+        at(t + 3.0, LP, PY, FS, FS)
+        FALL["grin"] = t + 3.4                                       # it grins...
+        FALL["grow"] = (t + 4.0, t + 12.5)                           # ...and grows, and grows
+        at(t + 7.0, LP - 3, PY, FS, FS, ease=io)                     # he takes a small step back
+        at(t + 9.5, LP - 3, PY, FS, FS)
+        for k_ in range(6):                                          # trembling a little
+            at(t + 9.7 + .2 * k_, LP - 3 + (1 if k_ % 2 else -1), PY, FS, FS)
+        at(t + 11.2, LP - 3, PY, FS, FS)
+        t += 12.5
+        bst[-1] = (bst[-1][0], t)                                    # draws the pistol
+        bgn.append((t, None))
+        at(t + 1.6, LP - 3, PY, FS, FS)
+        FALL["shot"] = t + 1.8                                       # one shot
+        at(t + 1.9, LP - 6, PY, FS, FS, rot=-5)                      # recoil
+        at(t + 2.3, LP - 3, PY, FS, FS, ease=io)
+        FALL["smash"] = FALL["shot"] + .9
+        t = FALL["smash"] + 2.6
+        bgn[-1] = (bgn[-1][0], t)
+        FALL["gun"] = [bgn[-1]]
+        bst.append((t, None))
+        at(t + 1.4, LP - 3, PY, FS, FS)
+        t += 1.4
+        at(t + 1.1, LP - 3, PY, .12 * FS, FS, ease="ease-in")        # and slowly turns back to us
+        bst[-1] = (bst[-1][0], t + 1.1)
+        at(t + 2.2, LP - 3, PY, FS, FS, ease="ease-out")
+        t += 2.2
+        FALL["devil"] = t + .6                                       # it's calm... then the twin climbs back out
+        at(t + 2.2, LP - 3, PY, FS, FS)                              # of the broken mirror, in red smoke
+        at(t + 2.5, LP - 1, PY, .92 * FS, 1.06 * FS)                 # Buzz flinches
+        at(t + 3.0, LP - 3, PY, FS, FS, ease=io)
+        at(t + 4.2, LP - 3, PY, FS, FS)
+        t += 4.2
+        FALL["tall"] = t                                             # both of them grow longer and taller
+        at(t + .7, LP - 3, PY, 1.04 * FS, 1.52 * FS, ease="cubic-bezier(.3,1.4,.5,1)")
+        at(t + 1.1, LP - 3, PY, 1.04 * FS, 1.4 * FS)
+        t += 2.4
+        FALL["card"] = t                                             # the fight card, like a UFC main event
+        t += CARD_T
+        FALL["duel"] = t                                             # the duel itself
+        at(t, LP - 3, PY, 1.04 * FS, 1.4 * FS)
+        at(t + DUEL_T - 1.2, LP - 3, PY, 1.04 * FS, 1.4 * FS)
+        at(t + DUEL_T - 1.1, LP - 3, PY, FS, FS)                     # (back to his own size, under the cover)
+        t += DUEL_T
+        FALL["light"] = t + .2                                       # back to normal life: the dark lifts
+        at(t + 4.0, LP - 3, PY, FS, FS)
+        t += 4.0
+        tx_ = 264                                                    # one huge leap back up onto the heading
+        ty_ = SPOT[tx_][1]
+        at(t + .3, LP - 3, PY, 1.15 * FS, .8 * FS)
+        at(t + .55, LP - 3, PY, .9 * FS, 1.15 * FS, ease=up)
+        at(t + 1.7, (LP + tx_) / 2, -70, 1, 1, ease=down)
+        at(t + 2.6, tx_, ty_, 1.16, .82)
+        at(t + 2.85, tx_, ty_)
+        lands.append((tx_, t + 2.6))
+        FALL["plat_off"] = t + 1.2
+        return t + 2.85, tx_
+
     def hold(t, x, secs):
         at(t, *sp(x))
         at(t + secs, *sp(x))
@@ -2168,7 +2320,11 @@ def _hero_css() -> str:
     trips = 0
     while t < HOP_T - 4:
         r = rnd.random()
-        if ((trips == 0 and t > t_gone + 16) or (trips == 1 and r < .12 and t > t_gone + 55)) and t + 46 < HOP_T - 3:
+        if not FALL and trips >= 1 and t + 100 < HOP_T - 3:
+            if x != 327:
+                t = hop(t + .2, sp(x), sp(327), h=26); x = 327
+            t, x = fall_trip(t)
+        elif ((trips == 0 and t > t_gone + 16) or (trips == 1 and r < .12 and t > t_gone + 55)) and t + 46 < HOP_T - 3:
             if x != 443:
                 t = hop(t + .2, sp(x), sp(443), h=26); x = 443
             t = ladder_trip(t); trips += 1
@@ -2198,12 +2354,12 @@ def _hero_css() -> str:
         fr.append("100%{opacity:0}")
         return f"@keyframes {name}{{" + "".join(fr) + "}"
     still, prev = [], 0
-    for a_, b_ in sorted(waves + hangs + sits + backs + backl + backr + lies):
+    for a_, b_ in sorted(waves + hangs + sits + backs + backl + backr + lies + bst + bgn):
         still.append((prev, a_ - .01))
         prev = b_ + .01
     still.append((prev, HOP_T))
     poses = (show("p0", still) + show("p1", waves) + show("p2", sits) + show("p3", backs) + show("p4", backl)
-             + show("p5", backr) + show("p6", lies))
+             + show("p5", backr) + show("p6", lies) + show("p7", bst) + show("p8", bgn))
     # on the moon he goes dark, a silhouette like the DreamWorks kid
     sil = ["0%{filter:none}"]
     for a_, b_ in sil_ev:
@@ -2455,6 +2611,8 @@ def _hero_css() -> str:
             f".hero .hb .p4{{animation:p4 {HOP_T}s linear infinite}}"
             f".hero .hb .p5{{animation:p5 {HOP_T}s linear infinite}}"
             f".hero .hb .p6{{animation:p6 {HOP_T}s linear infinite}}"
+            f".hero .hb .p7{{animation:p7 {HOP_T}s linear infinite}}"
+            f".hero .hb .p8{{animation:p8 {HOP_T}s linear infinite}}"
             ".hero .blk{position:absolute;background-size:100% 100%;image-rendering:pixelated;z-index:4;"
             "pointer-events:none;transform-origin:50% 100%;opacity:0}"
             f".hero .hr{{position:absolute;left:{RK_X - RK_S / 2:.0f}px;top:{RK_Y - RK_S + 15}px;width:{RK_S}px;height:{RK_S}px;"
@@ -2462,7 +2620,8 @@ def _hero_css() -> str:
             f".hero .hr img{{position:absolute;inset:0;width:{RK_S}px;height:{RK_S}px;image-rendering:pixelated}}"
             f".hero .hr .fire{{opacity:0;animation:fire {HOP_T}s linear infinite}}"
             f".hero .tp{{position:absolute;width:6px;height:3px;background:{MINT};opacity:0;z-index:2;pointer-events:none}}"
-            + buddy + poses + letter + rocket + stairs_anim + scope_css + trip_css + "".join(puffs) + STARS_CSS)
+            + buddy + poses + letter + rocket + stairs_anim + scope_css + trip_css + "".join(puffs) + STARS_CSS
+            + _fall_css(FALL, pc) + _duel_css(FALL, pc))
 
 
 SX0, SY0, SW, SH = 450, -70, 170, 130   # the stairs drawing's box, in heading coordinates
@@ -2700,10 +2859,6 @@ STARS_CSS = (
 )
 
 
-BLOCKS = _blocks()
-HERO_CSS = _hero_css()
-
-
 def star_tile(color: str, op: float) -> str:
     """One 18px tile of a staggered lattice of tiny four-point stars (like laurence.com's diamonds)."""
     shapes = []
@@ -2713,6 +2868,1004 @@ def star_tile(color: str, op: float) -> str:
                       f"L{cx - q} {cy + q} L{cx - r} {cy} L{cx - q} {cy - q}Z' fill='{color}' fill-opacity='{op}'/>")
     svg = "<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18'>" + "".join(shapes) + "</svg>"
     return "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+
+
+# --------------------------------------------------------------------------- #
+# The mirror scene (see fall_trip in _hero_css): the dark, the black hole, the cracked platform, the modern
+# mirror (in 3D, turned to the side) with his dark twin in it, the pistol, the shot and the shards.
+# Everything sits in the heading's coordinates, like Buzz.
+# --------------------------------------------------------------------------- #
+SHARDS = [(-34, 170, -260, 9), (-12, 230, 200, 7), (8, 200, -140, 11), (26, 250, 320, 6), (40, 180, -300, 8),
+          (-48, 240, 180, 6), (18, 150, 240, 10), (-4, 260, -220, 5), (52, 220, 150, 7), (-24, 140, 290, 9)]
+GUN_P = 3 * FS * 1.15                                    # one pistol pixel on screen: a big, chunky gun
+HAND = (LP - 3 + 22, PY - 9)                             # his outstretched mitten, with him at LP - 3
+GUN_XY = (HAND[0] - 3.5 * GUN_P, HAND[1] - 10.5 * GUN_P)  # the pistol image's corner (grip in the mitten)
+SHOT_FROM = (GUN_XY[0] + 18 * GUN_P, GUN_XY[1] + 5.5 * GUN_P)   # the muzzle
+SHOT_TO = (M2[0] - 4, M2[1] - MH + 94)                   # the twin's face, in the moved mirror
+
+
+def devil_svg(grin: bool, scared: bool = False) -> str:
+    """Buzz's dark twin: a black astronaut with a glossy helmet, red rim light and red slit eyes, standing in
+    smoke. With the grin: a wide mouth of sharp teeth, horns through the helmet and glowing cracks."""
+    def q(p0, c, p1, t):
+        return ((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * c[0] + t * t * p1[0],
+                (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p1[1])
+    up_, lo_ = ((37, 58), (60, 70), (83, 58)), ((37, 58), (60, 88), (83, 58))
+    teeth = ""
+    n = 10
+    for i in range(n):
+        a, b = i / n, (i + 1) / n
+        (x0, y0), (x1, y1) = q(*up_, a), q(*up_, b)
+        teeth += f"<path d='M{x0:.1f} {y0:.1f} L{x1:.1f} {y1:.1f} L{(x0 + x1) / 2:.1f} {(y0 + y1) / 2 + 5.5:.1f}Z'/>"
+        if 0 < i < n - 1:
+            (x0, y0), (x1, y1) = q(*lo_, a), q(*lo_, b)
+            teeth += f"<path d='M{x0:.1f} {y0:.1f} L{x1:.1f} {y1:.1f} L{(x0 + x1) / 2:.1f} {(y0 + y1) / 2 - 5:.1f}Z'/>"
+    eye = "#FF2236" if grin else "#B3101F"
+    if scared:                                   # being sucked into the black hole: pure terror
+        face = ("<path d='M37 41 L54 34' stroke='#FF2236' stroke-width='1.4' filter='url(#gl)'/>"
+                "<path d='M83 41 L66 34' stroke='#FF2236' stroke-width='1.4' filter='url(#gl)'/>"
+                "<g filter='url(#gl)'><ellipse cx='46' cy='50' rx='8' ry='7.5' fill='#FF8A94'/>"
+                "<ellipse cx='74' cy='50' rx='8' ry='7.5' fill='#FF8A94'/></g>"
+                "<ellipse cx='46' cy='50' rx='6.2' ry='5.8' fill='#FFF1E6'/><ellipse cx='74' cy='50' rx='6.2' ry='5.8' fill='#FFF1E6'/>"
+                "<circle cx='46' cy='50.5' r='1.5' fill='#E0101E'/><circle cx='74' cy='50.5' r='1.5' fill='#E0101E'/>"
+                "<ellipse cx='60' cy='68' rx='9' ry='8.5' fill='#2A0005' stroke='#5A0A12' stroke-width='.8'/>"
+                "<ellipse cx='60' cy='70.5' rx='5' ry='4' fill='#FF2236' opacity='.5' filter='url(#bl)'/>"
+                "<g fill='#EFE6CF'><path d='M53 62 L55 65 L57 61.6Z'/><path d='M57.5 61.3 L59.5 64.6 L61.5 61.2Z'/>"
+                "<path d='M62 61.4 L64 64.8 L66 61.8Z'/></g>")
+        extra = ("<g fill='url(#horn)' stroke='#FF2A3C' stroke-width='.8'>"
+                 "<path d='M38 26 Q20 16 16 -2 Q30 10 46 20Z'/><path d='M82 26 Q100 16 104 -2 Q90 10 74 20Z'/></g>")
+        grin = False
+    face = (f"<g filter='url(#gl)'><path d='M39 49 Q47 42 56 48 Q47 53 39 49Z' fill='{eye}'/>"
+            f"<path d='M81 49 Q73 42 64 48 Q73 53 81 49Z' fill='{eye}'/></g>"
+            "<ellipse cx='48' cy='48.3' rx='.9' ry='3' fill='#000'/><ellipse cx='72' cy='48.3' rx='.9' ry='3' fill='#000'/>") \
+        if not scared else face
+    extra = "" if not scared else extra
+    if grin:
+        face += ("<path d='M36 41 L55 45' stroke='#FF2236' stroke-width='1.2' filter='url(#gl)'/>"
+                 "<path d='M84 41 L65 45' stroke='#FF2236' stroke-width='1.2' filter='url(#gl)'/>"
+                 f"<path d='M37 58 Q60 70 83 58 Q60 88 37 58Z' fill='#2A0005'/>"
+                 "<ellipse cx='60' cy='66' rx='16' ry='4' fill='#FF2236' opacity='.45' filter='url(#bl)'/>"
+                 f"<g fill='#EFE6CF' stroke='#3B0A0A' stroke-width='.4'>{teeth}</g>")
+        extra = ("<g fill='url(#horn)' stroke='#FF2A3C' stroke-width='.8'>"
+                 "<path d='M38 26 Q20 16 16 -2 Q30 10 46 20Z'/><path d='M82 26 Q100 16 104 -2 Q90 10 74 20Z'/></g>"
+                 "<g fill='none' stroke='#FF2A3C' stroke-width='.9' filter='url(#gl)'>"
+                 "<path d='M70 16 L76 24 L72 30 L79 36'/><path d='M44 18 L40 25 L45 29'/></g>")
+    svg = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 -6 120 156'>"
+           "<defs>"
+           "<radialGradient id='hg' cx='.38' cy='.3' r='.8'><stop offset='0' stop-color='#2C2E38'/>"
+           "<stop offset='.5' stop-color='#0D0E13'/><stop offset='1' stop-color='#030304'/></radialGradient>"
+           "<linearGradient id='rim' x1='0' x2='1'><stop offset='0' stop-color='#FF2A3C' stop-opacity='.35'/>"
+           "<stop offset='.45' stop-color='#FF2A3C' stop-opacity='0'/><stop offset='1' stop-color='#FF2A3C'/></linearGradient>"
+           "<linearGradient id='horn' x1='0' y1='1' x2='0' y2='0'><stop offset='0' stop-color='#120306'/>"
+           "<stop offset='1' stop-color='#5A0A12'/></linearGradient>"
+           "<radialGradient id='au'><stop offset='0' stop-color='#7A0F1E' stop-opacity='.75'/>"
+           "<stop offset='.6' stop-color='#3A0610' stop-opacity='.35'/><stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient>"
+           "<filter id='gl' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='1.6' result='b'/>"
+           "<feMerge><feMergeNode in='b'/><feMergeNode in='b'/><feMergeNode in='SourceGraphic'/></feMerge></filter>"
+           "<filter id='bl'><feGaussianBlur stdDeviation='2.5'/></filter>"
+           "<filter id='sm' x='-30%' y='-30%' width='160%' height='160%'>"
+           "<feTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='3' seed='4'>"
+           "<animate attributeName='baseFrequency' values='.03;.046;.03' dur='9s' repeatCount='indefinite'/></feTurbulence>"
+           "<feDisplacementMap in='SourceGraphic' scale='16'/><feGaussianBlur stdDeviation='1.2'/></filter>"
+           "</defs>"
+           "<ellipse cx='60' cy='86' rx='58' ry='66' fill='url(#au)' filter='url(#sm)'/>"
+           "<path d='M14 150 Q30 128 60 134 Q90 128 106 150Z' fill='#050506' opacity='.8' filter='url(#sm)'/>"
+           + extra +
+           "<g fill='#0B0C10' stroke='url(#rim)' stroke-width='1.4'>"
+           "<path d='M34 88 Q21 100 25 124 L32 124 Q32 106 41 95Z'/><path d='M86 88 Q99 100 95 124 L88 124 Q88 106 79 95Z'/>"
+           "<path d='M41 126 L57 126 L57 146 Q49 150 39 146Z'/><path d='M63 126 L79 126 L81 146 Q71 150 63 146Z'/>"
+           "<path d='M34 96 Q30 84 42 80 L78 80 Q90 84 86 96 L88 128 Q60 136 32 128Z'/></g>"
+           "<rect x='51' y='98' width='18' height='10' rx='2' fill='#16030A' stroke='#5A0A12'/>"
+           "<circle cx='56' cy='103' r='1.8' fill='#FF2236' filter='url(#gl)'/>"
+           "<circle cx='60' cy='50' r='37' fill='url(#hg)' stroke='url(#rim)' stroke-width='2'/>"
+           "<path d='M30 40 Q36 22 56 17' fill='none' stroke='#fff' stroke-opacity='.14' stroke-width='3' stroke-linecap='round'/>"
+           "<path d='M31 52 Q31 29 60 29 Q89 29 89 52 Q89 76 60 78 Q31 76 31 52Z' fill='#000' stroke='#2A0A0E' stroke-width='1.5'/>"
+           "<path d='M38 42 Q44 33 58 32' fill='none' stroke='#fff' stroke-opacity='.2' stroke-width='2.2' stroke-linecap='round'/>"
+           + face + "</svg>")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def plat_svg(cracked: bool) -> str:
+    """The platform: a long slab of dark stone floating in space, running away from us to the upper right, its
+    edges converging on a vanishing point, its underside broken off in jagged rock. Cracked: fresh cracks
+    spreading out across the floor from where he lands, glowing faintly red."""
+    import random as _r
+    W, H = PLAT_BOX[2], PLAT_BOX[3]
+    L = lambda x, y: (x - PLAT_BOX[0], y - PLAT_BOX[1])  # noqa: E731   heading -> drawing coordinates
+    pts = lambda ps: " ".join(f"{a:.1f},{b:.1f}" for a, b in (L(x, y) for x, y in ps))  # noqa: E731
+    if cracked:
+        rnd = _r.Random(5)
+        ub, vb = plat_uv(LP, PY)
+        paths = []
+        for k in range(10):
+            a = k / 10 * 2 * math.pi + rnd.uniform(-.25, .25)
+            u, v = ub, vb
+            seg = [plat_xy(u, v)]
+            ln = rnd.uniform(.08, .2)
+            for _ in range(7):
+                u += math.cos(a) * ln / 7 + rnd.uniform(-.006, .006)
+                v = min(max(v + math.sin(a) * ln * 1.4 / 7 + rnd.uniform(-.03, .03), .03), .97)
+                seg.append(plat_xy(min(max(u, 0), 1), v))
+            paths.append("M" + " L".join(f"{a_:.1f} {b_:.1f}" for a_, b_ in (L(x, y) for x, y in seg)))
+        bx, by = L(LP, PY)
+        body = ("<g fill='none' stroke-linecap='round' stroke-linejoin='round'>"
+                + "".join(f"<path d='{d}' stroke='#FF4A3A' stroke-opacity='.6' stroke-width='3.4' filter='url(#g)'/>"
+                          f"<path d='{d}' stroke='#07080C' stroke-width='1.5'/>" for d in paths)
+                + f"</g><ellipse cx='{bx:.0f}' cy='{by:.0f}' rx='20' ry='5' fill='#07080C' opacity='.7'/>")
+        defs = "<filter id='g' x='-20%' y='-20%' width='140%' height='140%'><feGaussianBlur stdDeviation='2'/></filter>"
+    else:
+        rnd = _r.Random(9)
+        top = [plat_xy(0, 0), plat_xy(1, 0), plat_xy(1, 1), plat_xy(0, 1)]
+        side = [plat_xy(0, 1), plat_xy(1, 1)]
+        side += [(x, y + plat_th(u)) for (x, y), u in ((plat_xy(1, 1), 1), (plat_xy(0, 1), 0))]
+        under = [plat_xy(0, 1)]
+        u = 0.0
+        while u < 1:                                              # the jagged rock under the front edge
+            u = min(u + rnd.uniform(.025, .06), 1)
+            x, y = plat_xy(u, 1)
+            under.append((x, y + plat_th(u) + rnd.uniform(4, 70) * (1 - .8 * u)))
+        under.append(plat_xy(1, 1))
+        grid = ""
+        for k in range(1, 16):                                    # floor tiles, crowding together into the distance
+            u = 1 - (1 - k / 16) ** 1.35
+            (a, b), (c, d) = L(*plat_xy(u, 0)), L(*plat_xy(u, 1))
+            grid += f"<path d='M{a:.1f} {b:.1f} L{c:.1f} {d:.1f}'/>"
+        for v in (.34, .67):
+            (a, b), (c, d) = L(*plat_xy(0, v)), L(*plat_xy(1, v))
+            grid += f"<path d='M{a:.1f} {b:.1f} L{c:.1f} {d:.1f}'/>"
+        old = ""
+        for _ in range(9):                                        # old hairline cracks
+            u, v = rnd.uniform(.05, .95), rnd.uniform(.15, .85)
+            seg = [plat_xy(u, v)]
+            for _ in range(4):
+                u += rnd.uniform(-.03, .03); v = min(max(v + rnd.uniform(-.15, .15), .05), .95)
+                seg.append(plat_xy(min(max(u, 0), 1), v))
+            old += "<path d='M" + " L".join(f"{a:.1f} {b:.1f}" for a, b in (L(x, y) for x, y in seg)) + "'/>"
+        (b0x, b0y), (b1x, b1y) = L(*plat_xy(0, 0)), L(*plat_xy(1, 0))
+        (f0x, f0y), (f1x, f1y) = L(*plat_xy(0, 1)), L(*plat_xy(1, 1))
+        body = (f"<polygon points='{pts(under)}' fill='url(#rk)'/>"
+                f"<polygon points='{pts(side)}' fill='url(#sd)'/>"
+                f"<polygon points='{pts(top)}' fill='url(#tp)'/>"
+                f"<g fill='none' stroke='#10131C' stroke-width='1' opacity='.55'>{grid}</g>"
+                f"<g fill='none' stroke='#0C0E15' stroke-width='1.1' stroke-linecap='round' opacity='.75'>{old}</g>"
+                f"<path d='M{b0x:.1f} {b0y:.1f} L{b1x:.1f} {b1y:.1f}' stroke='#68DCAF' stroke-opacity='.6' stroke-width='1.3'/>"
+                f"<path d='M{f0x:.1f} {f0y:.1f} L{f1x:.1f} {f1y:.1f}' stroke='#A9B3CF' stroke-opacity='.55' stroke-width='1.3'/>")
+        (n0x, n0y), (n1x, n1y) = L(*plat_xy(0, .5)), L(*plat_xy(1, .5))
+        defs = (f"<linearGradient id='tp' gradientUnits='userSpaceOnUse' x1='{n0x:.0f}' y1='{n0y:.0f}' x2='{n1x:.0f}' y2='{n1y:.0f}'>"
+                "<stop offset='0' stop-color='#4C5576'/><stop offset='.6' stop-color='#323952'/><stop offset='1' stop-color='#1E2233'/></linearGradient>"
+                "<linearGradient id='sd' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#262B3E'/>"
+                "<stop offset='1' stop-color='#151826'/></linearGradient>"
+                "<linearGradient id='rk' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#171A27'/>"
+                "<stop offset='1' stop-color='#07080D'/></linearGradient>")
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {W} {H}'>"
+           f"<defs>{defs}</defs>{body}</svg>")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def _speed_svg() -> str:
+    """Anime speed lines bursting out from the black hole as it implodes."""
+    import random as _r
+    rnd = _r.Random(3)
+    wedges = []
+    for k in range(64):
+        a = k / 64 * 2 * math.pi + rnd.uniform(-.03, .03)
+        w, r0 = rnd.uniform(.006, .02), rnd.uniform(120, 220)
+        p = [(math.cos(a - w) * r0, math.sin(a - w) * r0), (math.cos(a) * 900, math.sin(a) * 900),
+             (math.cos(a + w) * r0, math.sin(a + w) * r0)]
+        wedges.append("<path d='M" + " L".join(f"{x:.0f} {y:.0f}" for x, y in p) + "Z'/>")
+    svg = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='-900 -900 1800 1800'><g fill='#FFFFFF' opacity='.85'>"
+           + "".join(wedges) + "</g></svg>")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def _fall_css(F: dict, pc) -> str:
+    if not F:
+        return ""
+
+    def kf(name, frames):
+        frames = sorted(frames, key=lambda f: f[0])
+        return (f"@keyframes {name}{{0%{{{frames[0][1]}}}" + "".join(f"{pc(t)}{{{d}}}" for t, d in frames)
+                + f"100%{{{frames[-1][1]}}}}}")
+
+    anim = lambda name, extra="": f"animation:{name} {HOP_T}s linear infinite{extra}"  # noqa: E731
+    dk, bh, lt, hit = F["dark"], F["bh"], F["light"], F["hit"]
+    mir, (g0, g1), refl, grin, (w0, w1) = F["mirror"], F["glide"], F["refl"], F["grin"], F["grow"]
+    shot, smash, p0, p1, land, col = F["shot"], F["smash"], F["plat"], F["plat_off"], F["land"], F["collapse"]
+    io, ein, eout = "ease-in-out", "cubic-bezier(.55,0,.9,.4)", "cubic-bezier(.1,.6,.3,1)"
+    css = ["div.hero.hero{z-index:9500}"]
+
+    # the dark: the whole page dims to deep space, a faint field of stars in it
+    css.append(kf("fdark", [(dk - .01, "opacity:0"), (dk + 1.4, "opacity:.6"), (dk + 3.4, "opacity:.94"),
+                            (lt, "opacity:.94"), (lt + 3.4, "opacity:0")]))
+    css.append(".hero .hbw{position:relative;z-index:9033}"
+               ".hero .fdark{position:fixed;inset:-40px;z-index:9030;pointer-events:none;opacity:0;"
+               f"background:url(\"{star_tile('#FFFFFF', .22)}\") 0 0/18px 18px,"
+               "radial-gradient(ellipse at 22% 62%,#1A0E2E 0,#090B18 45%,#03040A 100%);"
+               + anim("fdark") + "}")
+
+    # the black hole: tears open with a shock ring, holds him, pulls him in; when he has fallen onto the platform
+    # it trembles, implodes to a point, and is gone in a white flash, a lens streak and a burst of speed lines
+    css.append(kf("fbh", [(bh - .01, "opacity:0;transform:scale(0) rotate(-90deg)"),
+                          (bh + .05, f"opacity:1;transform:scale(.05) rotate(-90deg);animation-timing-function:{eout}"),
+                          (bh + 2.4, "opacity:1;transform:scale(1.08) rotate(0deg)"),
+                          (bh + 3.6, f"opacity:1;transform:scale(1) rotate(0deg);animation-timing-function:{io}"),
+                          (hit - 4, f"opacity:1;transform:scale(1) rotate(0deg);animation-timing-function:{io}"),
+                          (hit, "opacity:1;transform:scale(1.16) rotate(0deg)"),
+                          (col - 1.0, "opacity:1;transform:scale(1) rotate(0deg)")]
+                         + [(col - .9 + .08 * k_, f"opacity:1;transform:translate({(-1) ** k_ * 4}px,{(-1) ** (k_ // 2) * 2}px) "
+                                                   f"scale({1.02 + .01 * k_:.2f}) rotate(0deg)") for k_ in range(10)]
+                         + [(col - .05, f"opacity:1;transform:scale(1.14) rotate(0deg);animation-timing-function:cubic-bezier(.7,0,.95,.5)"),
+                            (col + .42, "opacity:1;transform:scale(.01) rotate(220deg)"),
+                            (col + .46, "opacity:0;transform:scale(0) rotate(220deg)")]))
+    css.append(kf("fshock", [(bh - .01, "opacity:0;transform:scale(.1)"), (bh + .1, "opacity:1;transform:scale(.2)"),
+                             (bh + 2.2, "opacity:0;transform:scale(3.4)"),
+                             (col + .4, "opacity:0;transform:scale(.05)"), (col + .45, "opacity:1;transform:scale(.1)"),
+                             (col + 2.0, "opacity:0;transform:scale(6)")]))
+    css.append(kf("fxflash", [(col + .38, "opacity:0;transform:scale(.1)"), (col + .48, "opacity:1;transform:scale(1)"),
+                              (col + 1.5, "opacity:0;transform:scale(2.4)")]))
+    css.append(kf("fxstreak", [(col + .4, "opacity:0;transform:scaleX(0) scaleY(1)"),
+                               (col + .5, "opacity:1;transform:scaleX(1) scaleY(1)"),
+                               (col + 1.6, "opacity:0;transform:scaleX(1.5) scaleY(.2)")]))
+    css.append(kf("fxspeed", [(col + .42, "opacity:0;transform:scale(.5) rotate(0deg)"),
+                              (col + .55, "opacity:.9;transform:scale(.8) rotate(4deg)"),
+                              (col + 1.3, "opacity:0;transform:scale(1.5) rotate(10deg)")]))
+    disk = ("background:conic-gradient(from 0deg,#FFF4DC,#FFB65C 40deg,rgba(255,110,40,.35) 110deg,#FFD9A0 170deg,"
+            "#FFF4DC 200deg,#FF9A3C 260deg,rgba(200,60,40,.3) 320deg,#FFF4DC 360deg);"
+            "-webkit-mask:radial-gradient(circle,transparent 0 27%,#000 31%,#000 50%,transparent 71%);"
+            "mask:radial-gradient(circle,transparent 0 27%,#000 31%,#000 50%,transparent 71%);")
+    css.append(
+        f".hero .fbh,.hero .fbx{{position:absolute;left:{BH[0]}px;top:{BH[1]}px;width:0;height:0;z-index:9031;"
+        "pointer-events:none}"
+        f".hero .fbh{{opacity:0;{anim('fbh')}}}"
+        ".hero .fbh>*,.hero .fbx>*{position:absolute;left:0;top:0}"
+        ".hero .fbh .glow{width:760px;height:760px;margin:-380px 0 0 -380px;border-radius:50%;"
+        "background:radial-gradient(circle,rgba(255,150,80,.38) 0,rgba(160,60,140,.22) 28%,rgba(40,20,80,.12) 48%,transparent 68%)}"
+        ".hero .fbh .tilt{width:560px;height:560px;margin:-280px 0 0 -280px;transform:rotateX(76deg)}"
+        ".hero .fbh .tilt.front{clip-path:inset(50% -30% -30% -30%)}"
+        f".hero .fbh .tilt i{{position:absolute;inset:0;border-radius:50%;{disk}filter:blur(1px);"
+        "animation:fbhspin 3.4s linear infinite}"
+        ".hero .fbh .tilt i+i{inset:-10%;animation-duration:5.8s;opacity:.55;filter:blur(4px)}"
+        "@keyframes fbhspin{to{rotate:360deg}}"
+        ".hero .fbh .halo{width:232px;height:232px;margin:-116px 0 0 -116px;border-radius:50%;"
+        "background:radial-gradient(circle,transparent 0 56%,#FFF6E4 59%,#FFB65C 62%,rgba(255,120,50,.4) 66%,transparent 74%);"
+        "filter:blur(.6px);animation:fhalo 4s ease-in-out infinite}"
+        "@keyframes fhalo{50%{transform:scale(1.04);filter:blur(1.4px)}}"
+        ".hero .fbh .core{width:144px;height:144px;margin:-72px 0 0 -72px;border-radius:50%;background:#000;"
+        "box-shadow:0 0 0 2px rgba(255,236,200,.95),0 0 26px 8px rgba(255,170,90,.7),0 0 90px 30px rgba(255,110,60,.3)}"
+        ".hero .fbh .suck{width:0;height:0;animation:fbhspin 14s linear infinite reverse}"
+        ".hero .fbh .suck b{position:absolute;left:-6px;top:-8px;color:#FFE9C8;font-size:12px;font-weight:400;"
+        "text-shadow:0 0 6px #FFB65C;opacity:0;animation:fsuck 4.2s cubic-bezier(.5,0,.9,.5) infinite}"
+        "@keyframes fsuck{0%{opacity:0;transform:rotate(var(--a)) translateX(var(--r)) scale(1)}"
+        "15%{opacity:.95}100%{opacity:0;transform:rotate(calc(var(--a) + 200deg)) translateX(60px) scale(.2)}}"
+        ".hero .fbx .shock{width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;opacity:0;"
+        "box-shadow:0 0 0 3px #FFE2B0,0 0 30px 6px rgba(255,170,90,.8),inset 0 0 30px 6px rgba(255,170,90,.6);"
+        f"{anim('fshock')}}}"
+        ".hero .fbx .flash{width:360px;height:360px;margin:-180px 0 0 -180px;border-radius:50%;opacity:0;"
+        "background:radial-gradient(circle,#fff 0 10%,rgba(255,240,220,.85) 22%,rgba(255,180,120,.3) 45%,transparent 70%);"
+        f"{anim('fxflash')}}}"
+        ".hero .fbx .streak{width:1500px;height:10px;margin:-5px 0 0 -750px;border-radius:50%;opacity:0;"
+        "background:radial-gradient(ellipse,#fff 0,rgba(190,230,255,.9) 25%,rgba(104,220,175,.35) 55%,transparent 72%);"
+        f"filter:blur(.5px);{anim('fxstreak')}}}"
+        f".hero .fbx .speed{{width:1400px;height:1400px;margin:-700px 0 0 -700px;opacity:0;"
+        f"background:url(\"{_speed_svg()}\") center/100% 100%;{anim('fxspeed')}}}")
+
+    # the platform: spreads out from where he'll land just before he gets there; the floor cracks under his feet
+    bxp = (LP - PLAT_BOX[0]) / PLAT_BOX[2] * 100
+    byp = (PY - PLAT_BOX[1]) / PLAT_BOX[3] * 100
+    css.append(kf("fplat", [(p0 - .01, f"opacity:0;clip-path:circle(0% at {bxp:.1f}% {byp:.1f}%)"),
+                            (p0 + .05, f"opacity:1;clip-path:circle(0% at {bxp:.1f}% {byp:.1f}%);animation-timing-function:{eout}"),
+                            (p0 + 1.6, f"opacity:1;clip-path:circle(120% at {bxp:.1f}% {byp:.1f}%)"),
+                            (p1, f"opacity:1;clip-path:circle(120% at {bxp:.1f}% {byp:.1f}%)"),
+                            (p1 + 1.6, f"opacity:0;clip-path:circle(120% at {bxp:.1f}% {byp:.1f}%)")]))
+    css.append(kf("fcrk", [(land - .01, f"clip-path:circle(0% at {bxp:.1f}% {byp:.1f}%)"),
+                           (land + .5, f"clip-path:circle(10% at {bxp:.1f}% {byp:.1f}%);animation-timing-function:ease-out"),
+                           (land + 2.2, f"clip-path:circle(22% at {bxp:.1f}% {byp:.1f}%)")]))
+    css.append(kf("fdust", [(land - .01, "opacity:0;transform:scale(.3,.3)"), (land + .05, "opacity:.9;transform:scale(.5,.5)"),
+                            (land + 1.1, "opacity:0;transform:scale(1.6,1)")]))
+    css.append(
+        f".hero .fplat{{position:absolute;left:{PLAT_BOX[0]}px;top:{PLAT_BOX[1]}px;width:{PLAT_BOX[2]}px;height:{PLAT_BOX[3]}px;"
+        f"z-index:9032;pointer-events:none;opacity:0;{anim('fplat')}}}"
+        f".hero .fplat>i{{position:absolute;inset:0;background:center/100% 100% no-repeat}}"
+        f".hero .fplat .base{{background-image:url(\"{plat_svg(False)}\");"
+        "filter:drop-shadow(0 -2px 12px rgba(104,220,175,.22)) drop-shadow(0 22px 26px rgba(0,0,0,.6))}"
+        f".hero .fplat .crk{{background-image:url(\"{plat_svg(True)}\");{anim('fcrk')}}}"
+        f".hero .fplat .dust{{left:{LP - PLAT_BOX[0] - 40}px;top:{PY - PLAT_BOX[1] - 10}px;width:80px;height:20px;inset:auto;"
+        "border-radius:50%;opacity:0;background:radial-gradient(ellipse,rgba(200,205,220,.7),rgba(200,205,220,0) 70%);"
+        f"{anim('fdust')}}}")
+
+    # the mirror: a free-standing oval mirror on two posts, its glass tilted back on its pivots, all in 3D.
+    # It pops up in front of the hole turned towards him as he comes, shudders when he hits it, then drifts
+    # up the platform ahead of him, swinging round to face him
+    x1, y1 = M1[0] - MW / 2, M1[1] - MH
+    x2, y2 = M2[0] - MW / 2, M2[1] - MH
+    T = lambda x, y, s, r=0: f"transform:translate({x:.0f}px,{y:.0f}px) rotate({r}deg) scale({s})"  # noqa: E731
+    mf = [(mir - .01, f"opacity:0;{T(x1, y1 + 30, .1, -10)}"),
+          (mir + .1, f"opacity:1;{T(x1, y1 + 20, .2, -8)};animation-timing-function:{eout}"),
+          (mir + 1.4, f"opacity:1;{T(x1, y1, 1.04, 1)}"), (mir + 2.0, f"opacity:1;{T(x1, y1, 1)}"),
+          (hit, f"opacity:1;{T(x1, y1, 1)}"), (hit + .08, f"opacity:1;{T(x1 - 9, y1, 1, -3)}"),
+          (hit + .25, f"opacity:1;{T(x1 + 5, y1, 1, 2)}"), (hit + .45, f"opacity:1;{T(x1 - 2, y1, 1)}"),
+          (g0, f"opacity:1;{T(x1, y1, 1)};animation-timing-function:{io}"),
+          (g1, f"opacity:1;{T(x2, y2, M2_S)}"),
+          (smash, f"opacity:1;{T(x2, y2, M2_S)}")]
+    for k_, (dx, r) in enumerate([(-7, -2), (6, 2), (-4, -1), (3, 1), (0, 0)]):
+        mf.append((smash + .07 * (k_ + 1), f"opacity:1;{T(x2 + dx, y2, M2_S, r)}"))
+    mf += [(smash + 1.6, f"opacity:1;{T(x2, y2, M2_S)};animation-timing-function:{ein}"),
+           (smash + 3.0, f"opacity:0;{T(x2, y2 + 24, M2_S * .96)}")]
+    css.append(kf("fmir", mf))
+    css.append(kf("fmrot", [(g0, f"transform:rotateY(-44deg);animation-timing-function:{io}"), (g1, "transform:rotateY(34deg)")]))
+    css.append(kf("fmtilt", [(hit - .01, "transform:rotateX(-16deg)"), (hit + .1, "transform:rotateX(-30deg)"),
+                             (hit + .5, "transform:rotateX(-6deg)"), (hit + 1.0, "transform:rotateX(-19deg)"),
+                             (hit + 1.5, "transform:rotateX(-16deg)")]))
+    css.append(kf("fmflash", [(mir - .01, "opacity:0"), (mir + .3, "opacity:.9"), (mir + 1.4, "opacity:0"),
+                              (hit - .01, "opacity:0"), (hit + .05, "opacity:.8"), (hit + .9, "opacity:0"),
+                              (smash - .01, "opacity:0"), (smash + .04, "opacity:1"), (smash + 1.3, "opacity:0")]))
+    # the twin: slowly there, the same size as him; then the grin, and it grows and grows into the glass
+    BIG = 4.4                                       # drawn at full size, so it stays sharp as it grows
+    RW, RH = 46 * BIG, 60 * BIG
+    s0 = FS / M2_S * .9
+    org = 6 + .64 * RH                              # where its face (the scaling origin) sits, before moving
+
+    def tw(face_y, k):                              # put the face at face_y above the glass bottom, at scale k
+        return f"transform:translateY({org - face_y:.0f}px) scale({k / BIG:.3f})"
+    css.append(kf("frefl", [(refl - .01, f"opacity:0;filter:brightness(.3);{tw(50, s0)}"),
+                            (refl + 2.6, f"opacity:1;filter:brightness(1);{tw(50, s0)}"),
+                            (w0, f"opacity:1;filter:brightness(1);{tw(50, s0)};animation-timing-function:cubic-bezier(.4,0,.7,.6)"),
+                            (w1, f"opacity:1;filter:brightness(1);{tw(84, 3.3)}"),
+                            (smash, f"opacity:1;filter:brightness(1);{tw(84, 3.3)}"),
+                            (smash + .12, f"opacity:1;filter:brightness(3);{tw(84, 3.5)}"),
+                            (smash + 1.2, f"opacity:0;filter:brightness(1);{tw(74, 4.2)}")]))
+    css.append(kf("fgrin", [(grin - .01, "opacity:0"), (grin + 1.6, "opacity:1")]))
+    css.append(kf("fred", [(grin - .01, "opacity:0"), (w1, "opacity:1"), (smash, "opacity:1"), (smash + .8, "opacity:0")]))
+    css.append(kf("fcrack", [(smash - .01, "opacity:0;transform:scale(.2)"), (smash + .12, "opacity:1;transform:scale(1)"),
+                             (smash + 1.6, "opacity:1;transform:scale(1)"), (smash + 2.8, "opacity:0;transform:scale(1)")]))
+    cracks = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='-65 -90 130 200'><g fill='none' stroke='#FFFFFF' "
+              "stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.95'>"
+              "<path d='M0 0 L-14 -22 L-12 -40 L-30 -66 L-34 -90'/><path d='M0 0 L20 -16 L28 -38 L52 -50 L66 -70'/>"
+              "<path d='M0 0 L26 8 L46 4 L66 18'/><path d='M0 0 L14 24 L10 52 L30 80 L34 110'/>"
+              "<path d='M0 0 L-18 20 L-40 26 L-66 46'/><path d='M0 0 L-26 -4 L-48 -16 L-66 -12'/>"
+              "<path d='M0 0 L-6 34 L-22 62 L-20 110'/>"
+              "<path d='M-12 -18 L8 -12 L18 -4 L22 10 L10 20 L-8 22 L-20 8 Z' stroke-width='1.1'/>"
+              "<path d='M-28 -40 L2 -34 L34 -30 L40 0 L30 34 L-2 44 L-36 30 L-42 -8 Z' stroke-width='.8' opacity='.6'/>"
+              "</g><circle r='4' fill='#0A0B10'/></svg>")
+    GX, GY, GW, GH = 16, 12, 92, 164                                 # the oval glass, in the mirror's box
+    cy = GY + GH * .5
+    wood = "linear-gradient(90deg,#1A1210,#4A3428 40%,#2A1D17 70%,#0E0A08)"
+    css.append(
+        f".hero .fmir{{position:absolute;left:0;top:0;width:{MW}px;height:{MH}px;z-index:9034;pointer-events:none;"
+        f"transform-origin:50% 100%;opacity:0;{anim('fmir')}}}"
+        ".hero .fmir .m3d{position:absolute;inset:0;perspective:640px;perspective-origin:30% 30%}"
+        f".hero .fmir .slab{{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(-44deg);{anim('fmrot')}}}"
+        # two dark wooden posts with feet that stand out towards us and away from us
+        f".hero .fmir .post{{position:absolute;top:30px;bottom:6px;width:8px;border-radius:4px 4px 1px 1px;background:{wood};"
+        "box-shadow:0 0 0 1px #07080C}"
+        ".hero .fmir .post.l{left:2px}.hero .fmir .post.r{right:2px}"
+        ".hero .fmir .post::before{content:'';position:absolute;left:-2px;top:-8px;width:12px;height:12px;border-radius:50%;"
+        "background:radial-gradient(circle at 35% 35%,#C9A86A,#6A4A20 70%);box-shadow:0 0 0 1px #07080C}"
+        f".hero .fmir .foot{{position:absolute;bottom:0;width:70px;height:7px;margin-left:-35px;border-radius:4px;"
+        f"background:{wood};box-shadow:0 0 0 1px #07080C;transform:rotateY(90deg)}}"
+        ".hero .fmir .foot.l{left:6px}.hero .fmir .foot.r{left:calc(100% - 6px)}"
+        # the oval glass, on pivots halfway up the posts, tilted back; a thick dark rim behind it gives it depth
+        f".hero .fmir .glass{{position:absolute;left:{GX}px;top:{GY}px;width:{GW}px;height:{GH}px;"
+        f"transform-style:preserve-3d;transform-origin:50% 50%;{anim('fmtilt')}}}"
+        ".hero .fmir .glass .rim{position:absolute;inset:-6px;border-radius:50%;background:#0B0806}"
+        ".hero .fmir .glass .rim.a{transform:translateZ(-2px)}.hero .fmir .glass .rim.b{transform:translateZ(-4px)}"
+        ".hero .fmir .glass .rim.c{transform:translateZ(-6px);box-shadow:0 0 40px 12px rgba(190,215,255,.2)}"
+        ".hero .fmir .face{position:absolute;inset:0;border-radius:50%;overflow:hidden;"
+        "box-shadow:0 0 0 5px #2C1E16,0 0 0 6px #C9A86A,0 0 0 8px #07080C,inset 0 0 30px rgba(0,0,0,.5);"
+        "background:radial-gradient(ellipse at 40% 30%,#9AA7C0 0,#55627E 35%,#232A3B 75%,#151926 100%)}"
+        ".hero .fmir .face::before{content:'';position:absolute;inset:-40%;z-index:3;"
+        "background:linear-gradient(112deg,transparent 40%,rgba(255,255,255,.34) 45%,transparent 50%,"
+        "transparent 57%,rgba(255,255,255,.16) 60%,transparent 63%);animation:fsheen 9s ease-in-out infinite}"
+        "@keyframes fsheen{0%,100%{transform:translateX(-26%)}50%{transform:translateX(26%)}}"
+        f".hero .fmir .refl{{position:absolute;left:50%;bottom:6px;width:{RW}px;height:{RH}px;margin-left:-{RW / 2}px;"
+        f"transform-origin:50% 36%;opacity:0;z-index:1;{anim('frefl')}}}"
+        f".hero .fmir .refl img{{position:absolute;inset:0;width:{RW}px;height:{RH}px}}"
+        f".hero .fmir .refl .grin{{opacity:0;{anim('fgrin', ',fbreath 3.2s ease-in-out infinite')}}}"
+        "@keyframes fbreath{50%{filter:brightness(1.25) drop-shadow(0 0 2px rgba(255,34,54,.7))}}"
+        ".hero .fmir .red{position:absolute;inset:0;z-index:2;opacity:0;"
+        "background:radial-gradient(ellipse at 50% 44%,transparent 28%,rgba(224,40,60,.3) 68%,rgba(70,4,14,.85));"
+        f"{anim('fred', ',fpulse 2.4s ease-in-out infinite')}}}"
+        "@keyframes fpulse{50%{filter:brightness(1.4)}}"
+        f".hero .fmir .crack{{position:absolute;inset:0;z-index:4;opacity:0;"
+        f"background:url(\"{svg_uri(cracks)}\") center/100% 100%;"
+        "filter:drop-shadow(0 0 2px rgba(255,255,255,.9));" + anim("fcrack") + "}"
+        ".hero .fmir .flash{position:absolute;inset:-30px;z-index:5;opacity:0;border-radius:50%;"
+        "background:radial-gradient(circle,#fff 0,rgba(255,255,255,.7) 30%,transparent 70%);" + anim("fmflash") + "}")
+    for k_, (dx, dy, rot, sz) in enumerate(SHARDS):
+        d = smash + .03 * k_
+        css.append(kf(f"fsh{k_}", [(d - .01, "opacity:0;transform:translate(0,0) rotate(0)"),
+                                   (d + .05, f"opacity:1;transform:translate({dx * .3:.0f}px,-6px) rotate(10deg);animation-timing-function:cubic-bezier(.4,0,.8,.6)"),
+                                   (d + 1.9, f"opacity:0;transform:translate({dx * 2.2:.0f}px,{dy}px) rotate({rot}deg)")]))
+        css.append(f".hero .fmir .sh{k_}{{position:absolute;left:{MW / 2 - sz / 2:.0f}px;top:{cy:.0f}px;width:{sz}px;"
+                   f"height:{sz * 1.4:.0f}px;z-index:6;opacity:0;background:linear-gradient(135deg,#F4F8FF,#7D8AA6);"
+                   "clip-path:polygon(50% 0,100% 70%,20% 100%);filter:drop-shadow(0 0 3px rgba(255,255,255,.8));"
+                   f"{anim(f'fsh{k_}')}}}")
+
+    # the pistol: big and chunky, in his outstretched mitten while he aims; it kicks when he fires
+    gt = [(a_, b_) for a_, b_ in F["gun"]][0]
+    gx, gy = GUN_XY
+    gs = 18 * GUN_P
+    css.append(kf("fgun", [(gt[0] - .01, "opacity:0;transform:rotate(0deg)"), (gt[0] + .3, "opacity:1;transform:rotate(-8deg)"),
+                           (gt[0] + .9, "opacity:1;transform:rotate(0deg)"), (shot, "opacity:1;transform:rotate(0deg)"),
+                           (shot + .08, "opacity:1;transform:translateX(-4px) rotate(-16deg)"),
+                           (shot + .6, f"opacity:1;transform:rotate(0deg);animation-timing-function:{io}"),
+                           (gt[1] - .01, "opacity:1;transform:rotate(0deg)"), (gt[1], "opacity:0;transform:rotate(0deg)")]))
+    css.append(f".hero .fgun{{position:absolute;left:{gx:.1f}px;top:{gy:.1f}px;width:{gs:.1f}px;height:{gs:.1f}px;z-index:9034;"
+               f"pointer-events:none;opacity:0;transform-origin:{3.5 / 18 * 100:.0f}% {10.5 / 18 * 100:.0f}%;"
+               f"image-rendering:pixelated;filter:drop-shadow(0 0 3px rgba(160,190,255,.35));{anim('fgun')}}}")
+
+    # the shot: a muzzle flash, and a slow glowing tracer into the twin's face
+    (ax, ay), (bx, by) = SHOT_FROM, SHOT_TO
+    ang = math.degrees(math.atan2(by - ay, bx - ax))
+    B = lambda x, y: f"transform:translate({x:.0f}px,{y:.0f}px) rotate({ang:.1f}deg)"  # noqa: E731
+    css.append(kf("fbul", [(shot - .01, f"opacity:0;{B(ax, ay)}"), (shot + .02, f"opacity:1;{B(ax, ay)}"),
+                           (smash - .02, f"opacity:1;{B(bx, by)}"), (smash, f"opacity:0;{B(bx, by)}")]))
+    css.append(kf("fmuz", [(shot - .01, "opacity:0;transform:scale(.2)"), (shot + .06, "opacity:1;transform:scale(1.3)"),
+                           (shot + .45, "opacity:0;transform:scale(.6)")]))
+    css.append(
+        ".hero .fbul{position:absolute;left:0;top:0;width:0;height:0;z-index:9035;pointer-events:none;opacity:0;"
+        + anim("fbul") + "}"
+        ".hero .fbul::before{content:'';position:absolute;right:-4px;top:-2px;width:52px;height:4px;border-radius:4px;"
+        "background:linear-gradient(90deg,rgba(255,214,120,0),rgba(255,214,120,.8) 70%,#FFFBEA);"
+        "box-shadow:0 0 8px #FFC861,0 0 18px rgba(255,170,60,.7)}"
+        f".hero .fmuz{{position:absolute;left:{ax - 18:.0f}px;top:{ay - 18:.0f}px;width:36px;height:36px;z-index:9035;"
+        "pointer-events:none;opacity:0;border-radius:50%;"
+        "background:radial-gradient(circle,#FFFBEA 0,#FFD36B 30%,rgba(255,140,40,.5) 55%,transparent 72%);"
+        + anim("fmuz") + "}")
+    return "".join(css)
+
+
+def fall_html() -> str:
+    stars = "".join(f'<b style="--a:{a}deg;--r:{r}px;animation-delay:{d:.1f}s">✦</b>'
+                    for a, r, d in [(0, 300, 0), (40, 260, 1.3), (95, 320, 2.6), (140, 280, .7), (185, 310, 3.4),
+                                    (230, 270, 1.9), (275, 330, .3), (320, 290, 2.9), (65, 350, 3.8), (210, 340, 1.1)])
+    return ('<i class="fdark"></i>'
+            f'<div class="fbh"><i class="glow"></i><span class="tilt"><i></i><i></i></span>'
+            f'<i class="halo"></i><i class="core"></i><span class="tilt front"><i></i><i></i></span>'
+            f'<span class="suck">{stars}</span></div>'
+            '<div class="fbx"><i class="speed"></i><i class="shock"></i><i class="streak"></i><i class="flash"></i></div>'
+            '<div class="fplat"><i class="base"></i><i class="crk"></i><i class="dust"></i></div>'
+            '<div class="fmir"><div class="m3d"><div class="slab"><i class="foot l"></i><i class="foot r"></i>'
+            '<i class="post l"></i><i class="post r"></i><div class="glass"><i class="rim c"></i><i class="rim b"></i>'
+            '<i class="rim a"></i><div class="face">'
+            f'<span class="refl"><img src="{devil_svg(False)}" alt=""><img class="grin" src="{devil_svg(True)}" alt=""></span>'
+            '<i class="red"></i><i class="crack"></i></div></div></div></div><i class="flash"></i>'
+            + "".join(f'<i class="sh{k}"></i>' for k in range(len(SHARDS))) +
+            f'</div><img class="fgun" src="{sprite_uri("pistol")}" alt=""><i class="fbul"></i><i class="fmuz"></i>')
+
+
+# --------------------------------------------------------------------------- #
+# After the mirror: the twin climbs back out, both grow taller, a UFC-style fight card with their wands,
+# then the duel in a 3D arena (camera from high top-right, swinging round to the front): red against green,
+# the twin wins, a black hole swallows him, and Buzz comes back out of a white hole.
+# --------------------------------------------------------------------------- #
+# the arena's "actors" plane: 1100 x 480, the floor along its bottom edge
+AW, AH = 1100, 480
+DV_X, BZ_X = 250, 850                     # where the twin (left) and Buzz (right) stand to fight
+DV_W, DV_H, BZ_W, BZ_H = 150, 195, 140, 190
+WAND_L = 130
+TIP_Y = 429                               # both wand tips, raised, in the actors plane
+TIP_L, TIP_R = 419, 671                   # the twin's tip, Buzz's tip
+BH2_Y, WH = 230, (905, 205)               # the black hole's height as it slides in; the white hole
+
+
+def wand_svg(kind: str, flip: bool = False) -> str:
+    """A wand, handle on the left, tip on the right (or mirrored). 'holly': a slim, warm brown wand with a
+    carved handle, like the hero's. 'bone': pale, knobbly, slightly bent, with a hooked claw for a pommel."""
+    if kind == "holly":
+        body = ("<defs><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#D9A867'/>"
+                "<stop offset='.5' stop-color='#A8713A'/><stop offset='1' stop-color='#6E4420'/></linearGradient></defs>"
+                "<path d='M4 7 Q2 12 4 17 L62 15.5 L238 12.6 L238 11.4 L62 8.5Z' fill='url(#w)' stroke='#3E2410' stroke-width='.8'/>"
+                "<g fill='#5A3518'><rect x='14' y='7' width='3' height='10' rx='1'/><rect x='30' y='7.3' width='2.4' height='9.4' rx='1'/>"
+                "<rect x='46' y='7.6' width='3' height='8.8' rx='1'/><rect x='60' y='8' width='4' height='8' rx='1'/></g>"
+                "<path d='M20 9 Q26 12 20 15 M36 9.3 Q42 12 36 14.7' stroke='#E8C18A' stroke-width='.8' fill='none'/>"
+                "<path d='M66 10 L236 11.6' stroke='#F2D29E' stroke-opacity='.6' stroke-width='.8'/>"
+                "<circle cx='120' cy='12.6' r='1.4' fill='#7A4B22'/><circle cx='172' cy='12.2' r='1.1' fill='#7A4B22'/>")
+    else:
+        body = ("<defs><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#FFFBF0'/>"
+                "<stop offset='.55' stop-color='#E2D8C3'/><stop offset='1' stop-color='#A89C84'/></linearGradient></defs>"
+                "<path d='M30 6 Q130 2 238 11.2 L238 12.6 Q130 9 30 18 Q22 12 30 6Z' fill='url(#w)' stroke='#6E6450' stroke-width='.8'/>"
+                "<path d='M32 6.5 Q14 2 6 9 Q2 15 8 20 Q12 15 10 11 Q16 8 30 17' fill='url(#w)' stroke='#6E6450' stroke-width='.8'/>"
+                "<g fill='#B8AC94' stroke='#6E6450' stroke-width='.5'>"
+                + "".join(f"<ellipse cx='{x}' cy='{12 - (x - 30) * .006:.1f}' rx='2.2' ry='{5.6 - (x - 30) * .018:.1f}'/>"
+                          for x in (48, 74, 104, 140, 180)) +
+                "</g><path d='M40 8 Q130 4 230 11' stroke='#fff' stroke-opacity='.6' stroke-width='.8' fill='none'/>")
+    g = f"<g transform='translate(240 0) scale(-1 1)'>{body}</g>" if flip else body
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 24'>{g}</svg>"
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def beam_svg(color: str, glow: str, seed: int) -> str:
+    """A spell: not a straight line but a crackling, writhing stream, like in the films. Four wavy shapes
+    that it flickers between, several times a second."""
+    import random as _r
+    rnd = _r.Random(seed)
+    W, H = TIP_R - TIP_L, 80
+
+    def shape():
+        pts, ph, ph2 = [], rnd.uniform(0, 6.3), rnd.uniform(0, 6.3)
+        for i in range(41):
+            x = W * i / 40
+            env = math.sin(math.pi * i / 40)
+            y = H / 2 + env * (11 * math.sin(i * .55 + ph) + 5 * math.sin(i * 1.7 + ph2) + rnd.uniform(-3, 3))
+            pts.append(f"{x:.1f} {y:.1f}")
+        return "M" + " L".join(pts)
+    shapes = [shape() for _ in range(4)]
+    vals = ";".join(shapes + [shapes[0]])
+
+    def path(stroke, w, op, filt=""):
+        return (f"<path d='{shapes[0]}' fill='none' stroke='{stroke}' stroke-width='{w}' stroke-opacity='{op}' "
+                f"stroke-linecap='round' stroke-linejoin='round' {filt}>"
+                f"<animate attributeName='d' values='{vals}' dur='{.32 + seed * .03:.2f}s' repeatCount='indefinite'/></path>")
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {W} {H}' preserveAspectRatio='none'>"
+           "<defs><filter id='b' x='-10%' y='-60%' width='120%' height='220%'><feGaussianBlur stdDeviation='5'/></filter>"
+           "<filter id='b2'><feGaussianBlur stdDeviation='1.6'/></filter></defs>"
+           + path(glow, 22, .5, "filter='url(#b)'") + path(color, 7, .95, "filter='url(#b2)'") + path("#FFFFFF", 2.4, 1)
+           + "</svg>")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def mat_svg() -> str:
+    """The duel's ground: a night graveyard. Dark earth and dead grass, a worn path between the two of them,
+    sunken grave mounds and patches of low mist."""
+    import random as _r
+    rnd = _r.Random(12)
+    W, H = 1100, 700
+    tufts = "".join(f"<path d='M{x:.0f} {y:.0f} l-3 -9 M{x:.0f} {y:.0f} l1 -11 M{x:.0f} {y:.0f} l4 -8'/>"
+                    for x, y in ((rnd.uniform(20, W - 20), rnd.uniform(20, H - 20)) for _ in range(140)))
+    mounds = "".join(f"<ellipse cx='{x}' cy='{y}' rx='{rx}' ry='{ry}' fill='#1A1F17' stroke='#0C0F0B' stroke-width='2'/>"
+                     for x, y, rx, ry in [(170, 150, 70, 30), (390, 110, 60, 26), (720, 120, 66, 28), (930, 170, 70, 30),
+                                          (110, 560, 70, 30), (980, 560, 66, 28)])
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {W} {H}'>"
+           "<defs><radialGradient id='f' cx='.5' cy='.5' r='.62'><stop offset='0' stop-color='#262C22'/>"
+           "<stop offset='.65' stop-color='#141811'/><stop offset='1' stop-color='#07090A' stop-opacity='0'/></radialGradient>"
+           "<radialGradient id='m'><stop offset='0' stop-color='#B9D4C4' stop-opacity='.22'/>"
+           "<stop offset='1' stop-color='#B9D4C4' stop-opacity='0'/></radialGradient>"
+           "<filter id='b'><feGaussianBlur stdDeviation='14'/></filter></defs>"
+           f"<ellipse cx='{W / 2}' cy='{H / 2}' rx='560' ry='350' fill='url(#f)'/>"
+           f"<path d='M40 360 Q300 330 550 352 Q800 374 1060 340 L1060 368 Q800 400 550 378 Q300 356 40 388Z' fill='#2C2A22' opacity='.7'/>"
+           + mounds +
+           f"<g stroke='#3A4430' stroke-width='1.3' fill='none' opacity='.75'>{tufts}</g>"
+           "<g filter='url(#b)'><ellipse cx='260' cy='300' rx='220' ry='60' fill='url(#m)'/>"
+           "<ellipse cx='820' cy='420' rx='240' ry='70' fill='url(#m)'/><ellipse cx='560' cy='200' rx='260' ry='60' fill='url(#m)'/></g>"
+           "</svg>")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def prop_svg(kind: str) -> str:
+    """Graveyard pieces that stand up out of the ground: worn gravestones, a stone cross, a hooded reaper
+    statue with a scythe, a dead tree."""
+    stone = ("<defs><linearGradient id='s' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#6E7468'/>"
+             "<stop offset='.5' stop-color='#454B42'/><stop offset='1' stop-color='#22261F'/></linearGradient></defs>")
+    moss = "<g fill='#3F5A2E' opacity='.8'><ellipse cx='20' cy='{y}' rx='14' ry='4'/><ellipse cx='70' cy='{y2}' rx='10' ry='3'/></g>"
+    if kind == "stone":
+        vb, body = "0 0 100 140", (stone + "<path d='M8 140 L8 50 Q8 6 50 6 Q92 6 92 50 L92 140Z' fill='url(#s)' stroke='#14170F' stroke-width='3'/>"
+                                   "<path d='M30 40 L70 40 M30 54 L64 54 M30 68 L58 68' stroke='#22261F' stroke-width='3' opacity='.7'/>"
+                                   "<path d='M60 12 L54 30 L62 44 L56 60' stroke='#14170F' stroke-width='2' fill='none'/>"
+                                   + moss.format(y=132, y2=136))
+    elif kind == "cross":
+        vb, body = "0 0 100 160", (stone + "<path d='M40 160 L40 70 L12 70 L12 46 L40 46 L40 8 L60 8 L60 46 L88 46 L88 70 L60 70 L60 160Z' "
+                                   "fill='url(#s)' stroke='#14170F' stroke-width='3'/>"
+                                   "<path d='M52 20 L46 40 L54 52' stroke='#14170F' stroke-width='2' fill='none'/>"
+                                   + moss.format(y=152, y2=156))
+    elif kind == "slab":
+        vb, body = "0 0 100 110", (stone + "<path d='M10 110 L14 18 L30 6 L72 4 L90 20 L88 110Z' fill='url(#s)' stroke='#14170F' stroke-width='3'/>"
+                                   "<path d='M34 36 L66 36 M38 50 L62 50' stroke='#22261F' stroke-width='3' opacity='.7'/>"
+                                   + moss.format(y=104, y2=106))
+    elif kind == "reaper":
+        vb, body = "0 0 200 420", (stone +
+                                   "<path d='M150 30 L150 410' stroke='#2A2E27' stroke-width='7'/>"
+                                   "<path d='M150 34 Q90 10 40 60 Q86 36 146 52Z' fill='#5A6056' stroke='#14170F' stroke-width='3'/>"
+                                   "<path d='M100 40 Q60 44 56 110 Q40 200 30 330 L24 380 L176 380 L166 320 Q158 200 140 110 Q138 46 100 40Z' "
+                                   "fill='url(#s)' stroke='#14170F' stroke-width='3'/>"
+                                   "<path d='M78 84 Q100 64 122 84 Q120 120 100 126 Q80 120 78 84Z' fill='#0A0C08'/>"
+                                   "<path d='M136 150 Q150 170 150 190' stroke='#14170F' stroke-width='10' stroke-linecap='round'/>"
+                                   "<path d='M70 170 L60 330 M100 160 L100 360 M126 170 L140 330' stroke='#22261F' stroke-width='2' opacity='.6'/>"
+                                   "<rect x='14' y='378' width='172' height='42' fill='url(#s)' stroke='#14170F' stroke-width='3'/>")
+    else:  # tree
+        vb, body = "0 0 260 400", ("<g fill='none' stroke='#0E100C' stroke-linecap='round'>"
+                                   "<path d='M130 400 Q124 300 132 220 Q140 150 118 90' stroke-width='22'/>"
+                                   "<path d='M130 240 Q180 200 220 120 Q236 90 250 84' stroke-width='12'/>"
+                                   "<path d='M126 260 Q80 220 40 160 Q24 136 8 130' stroke-width='12'/>"
+                                   "<path d='M120 120 Q90 80 96 30' stroke-width='9'/><path d='M200 150 Q230 160 246 190' stroke-width='6'/>"
+                                   "<path d='M60 186 Q40 210 20 214' stroke-width='6'/><path d='M100 60 Q120 40 140 34' stroke-width='5'/>"
+                                   "<path d='M220 116 Q210 80 214 50' stroke-width='5'/></g>")
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{vb}'>{body}</svg>"
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+# graveyard pieces on the duel's ground: kind, x, depth (y on the ground; the fighters stand at 350), width, height
+PROPS = [("tree", 80, 60, 230, 360), ("reaper", 560, 40, 150, 330), ("tree", 1010, 90, 210, 320),
+         ("stone", 190, 150, 70, 98), ("cross", 380, 110, 64, 104), ("slab", 720, 125, 70, 78), ("stone", 930, 170, 66, 92),
+         ("cross", 120, 250, 58, 92), ("slab", 990, 260, 66, 72), ("stone", 70, 560, 90, 126), ("cross", 1040, 600, 80, 128)]
+
+
+def _bh_rules(sel: str, k: float) -> str:
+    """The black hole's parts (glow, tilted disk, halo, core), at size k, under the selector sel."""
+    disk = ("background:conic-gradient(from 0deg,#FFF4DC,#FFB65C 40deg,rgba(255,110,40,.35) 110deg,#FFD9A0 170deg,"
+            "#FFF4DC 200deg,#FF9A3C 260deg,rgba(200,60,40,.3) 320deg,#FFF4DC 360deg);"
+            "-webkit-mask:radial-gradient(circle,transparent 0 27%,#000 31%,#000 50%,transparent 71%);"
+            "mask:radial-gradient(circle,transparent 0 27%,#000 31%,#000 50%,transparent 71%);")
+    z = lambda n: f"width:{n * k:.0f}px;height:{n * k:.0f}px;margin:-{n * k / 2:.0f}px 0 0 -{n * k / 2:.0f}px"  # noqa: E731
+    return (f"{sel}>*{{position:absolute;left:0;top:0}}"
+            f"{sel} .glow{{{z(760)};border-radius:50%;"
+            "background:radial-gradient(circle,rgba(255,150,80,.38) 0,rgba(160,60,140,.22) 28%,rgba(40,20,80,.12) 48%,transparent 68%)}"
+            f"{sel} .tilt{{{z(560)};transform:rotateX(76deg)}}"
+            f"{sel} .tilt.front{{clip-path:inset(50% -30% -30% -30%)}}"
+            f"{sel} .tilt i{{position:absolute;inset:0;border-radius:50%;{disk}filter:blur(1px);animation:fbhspin 3.4s linear infinite}}"
+            f"{sel} .tilt i+i{{inset:-10%;animation-duration:5.8s;opacity:.55;filter:blur(4px)}}"
+            f"{sel} .halo{{{z(232)};border-radius:50%;"
+            "background:radial-gradient(circle,transparent 0 56%,#FFF6E4 59%,#FFB65C 62%,rgba(255,120,50,.4) 66%,transparent 74%)}"
+            f"{sel} .core{{{z(144)};border-radius:50%;background:#000;"
+            "box-shadow:0 0 0 2px rgba(255,236,200,.95),0 0 26px 8px rgba(255,170,90,.7),0 0 90px 30px rgba(255,110,60,.3)}")
+
+
+def _duel_css(F: dict, pc) -> str:
+    if not F or "card" not in F:
+        return ""
+
+    def kf(name, frames):
+        frames = sorted(frames, key=lambda f: f[0])
+        return (f"@keyframes {name}{{0%{{{frames[0][1]}}}" + "".join(f"{pc(t)}{{{d}}}" for t, d in frames)
+                + f"100%{{{frames[-1][1]}}}}}")
+
+    def onoff(name, a, b, fin=.4, fout=.4, extra_on="", extra_off=""):
+        return kf(name, [(a - .01, f"opacity:0;{extra_off}"), (a + fin, f"opacity:1;{extra_on}"),
+                         (b, f"opacity:1;{extra_on}"), (b + fout, f"opacity:0;{extra_off}")])
+    anim = lambda name, extra="": f"animation:{name} {HOP_T}s linear infinite{extra}"  # noqa: E731
+    io, eout, slam = "ease-in-out", "cubic-bezier(.1,.6,.3,1)", "cubic-bezier(.2,1.5,.4,1)"
+    dv, tall, C, D = F["devil"], F["tall"], F["card"], F["duel"]
+    css = []
+
+    # ---- on the page: the twin climbs back out of the broken mirror, in red smoke, and both grow taller
+    dx, dy = M2[0], M2[1]
+    css.append(kf("fdev", [(dv - .01, "opacity:0;filter:brightness(4) blur(3px);transform:translateY(16px) scale(.6,.1)"),
+                           (dv + .5, "opacity:.6;filter:brightness(2) blur(1px);transform:translateY(6px) scale(.8,.6)"),
+                           (dv + 1.8, f"opacity:1;filter:none;transform:none;animation-timing-function:{io}"),
+                           (dv + 2.4, "opacity:.55;filter:none;transform:none"), (dv + 2.55, "opacity:1;filter:none;transform:none"),
+                           (tall, "opacity:1;filter:none;transform:none"),
+                           (tall + .7, "opacity:1;filter:none;transform:scale(1.06,1.5)"),
+                           (tall + 1.1, "opacity:1;filter:none;transform:scale(1.06,1.4)"),
+                           (C + 1.0, "opacity:1;filter:none;transform:scale(1.06,1.4)"),
+                           (C + 1.05, "opacity:0;filter:none;transform:scale(1.06,1.4)")]))
+    css.append(kf("fdevs", [(dv - .01, "opacity:0;transform:scale(.3)"), (dv + .6, "opacity:1;transform:scale(1)"),
+                            (dv + 3.5, "opacity:0;transform:scale(1.6) translateY(-30px)")]))
+    css.append(f".hero .fdev{{position:absolute;left:{dx - 26}px;top:{dy - 10 - 68}px;width:52px;height:68px;z-index:9034;"
+               f"pointer-events:none;opacity:0;transform-origin:50% 100%;{anim('fdev')}}}"
+               ".hero .fdev img{width:100%;height:100%;display:block;filter:drop-shadow(0 0 6px rgba(255,34,54,.6))}"
+               f".hero .fdevs{{position:absolute;left:{dx - 70}px;top:{dy - 130}px;width:140px;height:140px;z-index:9033;"
+               "pointer-events:none;opacity:0;border-radius:50%;"
+               "background:radial-gradient(circle,rgba(255,40,60,.55),rgba(120,0,20,.35) 40%,transparent 70%);"
+               f"filter:blur(6px);{anim('fdevs')}}}")
+
+    # ---- the fight card
+    css.append(kf("fcard", [(C - .01, "opacity:0;visibility:hidden"), (C, "opacity:0;visibility:visible"),
+                            (C + .5, "opacity:1;visibility:visible"), (C + CARD_T - .5, "opacity:1;visibility:visible"),
+                            (C + CARD_T, "opacity:0;visibility:visible"), (C + CARD_T + .01, "opacity:0;visibility:hidden")]))
+    css.append(kf("fc_top", [(C + .3, "opacity:0;letter-spacing:1.6em"), (C + 1.4, "opacity:1;letter-spacing:.42em")]))
+    css.append(kf("fc_l", [(C + 1.0, "opacity:0;transform:translateX(-60vw) skewX(-12deg)"),
+                           (C + 1.5, f"opacity:1;transform:translateX(2vw) skewX(4deg);animation-timing-function:{eout}"),
+                           (C + 1.8, "opacity:1;transform:none;filter:brightness(1)"),
+                           (C + 6.2, "opacity:1;transform:none;filter:brightness(1)"),
+                           (C + 6.8, "opacity:1;transform:translateX(-2vw);filter:brightness(.32)")]))
+    css.append(kf("fc_r", [(C + 2.4, "opacity:0;transform:translateX(60vw) skewX(12deg)"),
+                           (C + 2.9, f"opacity:1;transform:translateX(-2vw) skewX(-4deg);animation-timing-function:{eout}"),
+                           (C + 3.2, "opacity:1;transform:none;filter:brightness(1)"),
+                           (C + 6.2, "opacity:1;transform:none;filter:brightness(1)"),
+                           (C + 6.8, "opacity:1;transform:translateX(2vw);filter:brightness(.32)")]))
+    css.append(kf("fc_nl", [(C + 1.6, "opacity:0;transform:translateY(30px)"), (C + 2.0, "opacity:1;transform:none"),
+                            (C + 6.2, "opacity:1;transform:none"), (C + 6.6, "opacity:0;transform:none")]))
+    css.append(kf("fc_nr", [(C + 3.0, "opacity:0;transform:translateY(30px)"), (C + 3.4, "opacity:1;transform:none"),
+                            (C + 6.2, "opacity:1;transform:none"), (C + 6.6, "opacity:0;transform:none")]))
+    css.append(kf("fc_vs", [(C + 3.9, "opacity:0;transform:scale(4) rotate(-8deg)"),
+                            (C + 4.15, f"opacity:1;transform:scale(.9) rotate(-8deg);animation-timing-function:{slam}"),
+                            (C + 4.5, "opacity:1;transform:scale(1) rotate(-8deg)"),
+                            (C + 6.2, "opacity:1;transform:scale(1.04) rotate(-8deg)"), (C + 6.5, "opacity:0;transform:scale(1.4) rotate(-8deg)")]))
+    css.append(kf("fc_boom", [(C + 4.1, "opacity:0;transform:scale(.2)"), (C + 4.2, "opacity:1;transform:scale(.5)"),
+                              (C + 5.2, "opacity:0;transform:scale(2.6)")]))
+    css.append(kf("fc_shake", [(C + 4.12, "transform:none")] + [(C + 4.14 + .05 * k, f"transform:translate({(-1) ** k * (12 - k)}px,{(-1) ** (k // 2) * (8 - k * .6):.0f}px)") for k in range(12)]
+                  + [(C + 4.8, "transform:none")]))
+    css.append(kf("fc_wl", [(C + 6.6, "opacity:0;transform:translateX(-40vw) rotate(-30deg)"),
+                            (C + 7.6, f"opacity:1;transform:none;animation-timing-function:{io}"),
+                            (C + 12.6, "opacity:1;transform:scale(1.1) translateY(-1vh)")]))
+    css.append(kf("fc_wr", [(C + 7.2, "opacity:0;transform:translateX(40vw) rotate(30deg)"),
+                            (C + 8.2, f"opacity:1;transform:none;animation-timing-function:{io}"),
+                            (C + 12.6, "opacity:1;transform:scale(1.1) translateY(-1vh)")]))
+    css.append(kf("fc_gl", [(C + 7.9, "transform:translateX(-120%)"), (C + 8.8, "transform:translateX(120%)"),
+                            (C + 8.81, "transform:translateX(-120%)"), (C + 10.6, "transform:translateX(-120%)"),
+                            (C + 11.5, "transform:translateX(120%)")]))
+    css.append(kf("fc_gr", [(C + 8.4, "transform:translateX(-120%)"), (C + 9.3, "transform:translateX(120%)"),
+                            (C + 9.31, "transform:translateX(-120%)"), (C + 11.0, "transform:translateX(-120%)"),
+                            (C + 11.9, "transform:translateX(120%)")]))
+    css.append(kf("fc_tip", [(C + 9.4, "opacity:0;transform:scale(.2)"), (C + 10.0, "opacity:1;transform:scale(1)"),
+                             (C + 12.8, "opacity:1;transform:scale(1.5)"), (C + 13.0, "opacity:0;transform:scale(2)")]))
+    css.append(kf("fc_wf", [(C + 12.9, "opacity:0"), (C + 13.25, "opacity:1"), (C + 13.9, "opacity:1"), (C + 14.4, "opacity:0")]))
+    css.append(
+        ".hero .fcard{position:fixed;inset:0;z-index:9060;pointer-events:none;opacity:0;visibility:hidden;overflow:hidden;"
+        "font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#fff;"
+        "background:radial-gradient(ellipse at 25% 50%,rgba(170,10,30,.55),transparent 55%),"
+        "radial-gradient(ellipse at 75% 50%,rgba(20,80,220,.55),transparent 55%),"
+        "linear-gradient(100deg,#2A0006 0,#0B0105 47%,#01040F 53%,#001335 100%);" + anim("fcard") + "}"
+        ".hero .fcard .shk{position:absolute;inset:0;" + anim("fc_shake") + "}"
+        ".hero .fcard .beam{position:absolute;top:-10vh;width:30vw;height:120vh;opacity:.5;mix-blend-mode:screen;"
+        "background:linear-gradient(180deg,rgba(255,255,255,.5),transparent 80%);clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);"
+        "transform-origin:50% 0;animation:fcsweep 6s ease-in-out infinite}"
+        ".hero .fcard .beam.l{left:8vw}.hero .fcard .beam.r{right:8vw;animation-delay:-3s}"
+        "@keyframes fcsweep{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}"
+        ".hero .fcard .top{position:absolute;top:7vh;left:0;right:0;text-align:center;font-weight:800;font-size:2.2vh;"
+        "letter-spacing:.42em;color:#F2C96B;text-shadow:0 0 20px rgba(242,201,107,.6);" + anim("fc_top") + "}"
+        ".hero .fcard .top small{display:block;margin-top:1.2vh;font-size:1.4vh;letter-spacing:.5em;color:#fff;opacity:.75}"
+        ".hero .fcard .fl,.hero .fcard .fr{position:absolute;bottom:9vh;height:66vh;opacity:0}"
+        ".hero .fcard .fl{left:9vw;width:51vh;" + anim("fc_l") + "}"
+        ".hero .fcard .fr{right:11vw;width:44vh;" + anim("fc_r") + "}"
+        ".hero .fcard .fl img{width:100%;height:100%;filter:drop-shadow(0 0 30px rgba(255,30,50,.8)) drop-shadow(0 0 4px #FF2A3C)}"
+        ".hero .fcard .fr img{width:100%;height:100%;image-rendering:pixelated;"
+        "filter:drop-shadow(0 0 30px rgba(60,140,255,.85)) drop-shadow(0 0 3px #7FB4FF)}"
+        ".hero .fcard .nm{position:absolute;bottom:5vh;font-style:italic;opacity:0}"
+        ".hero .fcard .nm b{display:block;font-weight:800;font-size:8vh;line-height:.9;letter-spacing:-.02em;text-transform:uppercase}"
+        ".hero .fcard .nm span{display:inline-block;margin-top:1.4vh;padding:.5vh 1.2vh;font-size:1.6vh;font-weight:700;"
+        "letter-spacing:.22em;font-style:normal}"
+        ".hero .fcard .nm.l{left:5vw;" + anim("fc_nl") + "}.hero .fcard .nm.l b{text-shadow:0 0 30px #FF2A3C}"
+        ".hero .fcard .nm.l span{background:#C8102E}"
+        ".hero .fcard .nm.r{right:5vw;text-align:right;" + anim("fc_nr") + "}.hero .fcard .nm.r b{text-shadow:0 0 30px #3D8BFF}"
+        ".hero .fcard .nm.r span{background:#1D5BD6}"
+        ".hero .fcard .vs{position:absolute;left:50%;top:44%;margin:-10vh 0 0 -14vh;width:28vh;text-align:center;font-weight:800;"
+        "font-style:italic;font-size:20vh;line-height:1;opacity:0;color:transparent;"
+        "background:linear-gradient(180deg,#FFFFFF 0,#D9DEE8 45%,#7C8496 52%,#F4F6FA 100%);-webkit-background-clip:text;"
+        "background-clip:text;-webkit-text-stroke:2px rgba(255,255,255,.6);"
+        "filter:drop-shadow(0 0 24px rgba(255,255,255,.55)) drop-shadow(0 6px 0 #000);" + anim("fc_vs") + "}"
+        ".hero .fcard .boom{position:absolute;left:50%;top:44%;width:80vh;height:80vh;margin:-40vh 0 0 -40vh;border-radius:50%;"
+        "opacity:0;box-shadow:0 0 0 6px rgba(255,255,255,.9),0 0 60px 20px rgba(255,255,255,.5);" + anim("fc_boom") + "}"
+        ".hero .fcard .wl,.hero .fcard .wr{position:absolute;top:56vh;width:38vw;height:3.8vw;opacity:0;overflow:hidden}"
+        ".hero .fcard .wl{left:6vw;" + anim("fc_wl") + "}.hero .fcard .wr{right:6vw;" + anim("fc_wr") + "}"
+        ".hero .fcard .wl img,.hero .fcard .wr img{width:100%;height:100%;display:block}"
+        ".hero .fcard .wl img{filter:drop-shadow(0 0 14px rgba(120,255,160,.55))}"
+        ".hero .fcard .wr img{filter:drop-shadow(0 0 14px rgba(255,90,90,.55))}"
+        ".hero .fcard .wl i,.hero .fcard .wr i{position:absolute;inset:0;transform:translateX(-120%);"
+        "background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.95) 50%,transparent 65%);mix-blend-mode:overlay}"
+        ".hero .fcard .wl i{" + anim("fc_gl") + "}.hero .fcard .wr i{" + anim("fc_gr") + "}"
+        ".hero .fcard .tg{position:absolute;top:56vh;width:3.8vw;height:3.8vw;margin-top:0;border-radius:50%;opacity:0;"
+        "mix-blend-mode:screen;" + anim("fc_tip", ",fdpulse .18s ease-in-out infinite alternate") + "}"
+        ".hero .fcard .tg.l{left:calc(44vw - 1.9vw);background:radial-gradient(circle,#fff 0 12%,#38FF7A 32%,transparent 70%)}"
+        ".hero .fcard .tg.r{right:calc(44vw - 1.9vw);background:radial-gradient(circle,#fff 0 12%,#FF4A4A 32%,transparent 70%)}"
+        ".hero .fcard .wt{position:absolute;top:63vh;font-size:1.7vh;font-weight:700;letter-spacing:.3em;opacity:0}"
+        ".hero .fcard .wt.l{left:6vw;color:#8CFFB0;" + anim("fc_wl") + "}"
+        ".hero .fcard .wt.r{right:6vw;text-align:right;color:#FF9A9A;" + anim("fc_wr") + "}"
+        ".hero .fcard .cf{position:absolute;width:3vh;height:3vh;border-radius:50%;background:#fff;opacity:0;"
+        "box-shadow:0 0 30px 14px rgba(255,255,255,.8);animation:fcflash 2.6s linear infinite}"
+        "@keyframes fcflash{0%,92%,100%{opacity:0}94%{opacity:1}}"
+        ".hero .fcard .wf{position:absolute;inset:0;background:#fff;opacity:0;" + anim("fc_wf") + "}")
+
+    # ---- the duel
+    tR = D + 7.6                               # Buzz casts first (red)...
+    tG = D + 7.95                              # ...the twin answers (green), they meet
+    tM = D + 8.3
+    tWin = D + 15.4                            # the green pushes all the way through
+    clash = [(tM, .5), (tM + 1.1, .64), (tM + 2.2, .42), (tM + 3.2, .62), (tM + 4.0, .36), (tM + 5.0, .58),
+             (tM + 5.9, .48), (tWin - .4, .56)]
+    css.append(kf("fduel", [(D - .01, "opacity:0;visibility:hidden"), (D, "opacity:0;visibility:visible"),
+                            (D + .9, "opacity:1;visibility:visible"), (D + DUEL_T - 1.4, "opacity:1;visibility:visible"),
+                            (D + DUEL_T - .2, "opacity:0;visibility:visible"), (D + DUEL_T - .19, "opacity:0;visibility:hidden")]))
+    css.append(kf("fd_wf", [(D - .01, "opacity:1"), (D + .9, "opacity:0"),
+                            (D + DUEL_T - 2.6, "opacity:0"), (D + DUEL_T - 1.6, "opacity:.85"), (D + DUEL_T - .2, "opacity:.85")]))
+    hi = "translateY(70px) rotateX(46deg) rotateZ(-36deg) scale(.8)"
+    fr = "translateY(225px) rotateX(72deg) rotateZ(0deg) scale(1.45)"
+    css.append(kf("fd_cam", [(D, f"transform:{hi.replace('scale(.8)', 'scale(.7)')}"), (D + 4.2, f"transform:{hi};animation-timing-function:{io}"),
+                             (D + 7.0, f"transform:{fr}")]))
+    jit = [(tM - .01, "transform:none")]
+    for k in range(70):
+        tt = tM + k * (tWin - tM) / 70
+        a = 3 + 3 * (k % 7 == 0)
+        jit.append((tt, f"transform:translate({(-1) ** k * a}px,{(-1) ** (k // 2) * a * .6:.1f}px)"))
+    jit += [(tWin + .05, "transform:translate(14px,-8px)"), (tWin + .2, "transform:translate(-10px,6px)"),
+            (tWin + .4, "transform:translate(5px,-2px)"), (tWin + .6, "transform:none"),
+            (D + 23.3, "transform:none"), (D + 23.4, "transform:translate(10px,6px)"), (D + 23.55, "transform:translate(-8px,-4px)"),
+            (D + 23.8, "transform:none")]
+    css.append(kf("fd_jit", jit))
+    # the fighters walk in and square up (wobbly, heavy steps), wands come up
+    def walk(name, x0, x1, extra_frames):
+        fr_ = [(D, f"transform:translateX({x0 - x1}px)")]
+        n = 8
+        for k in range(1, n + 1):
+            xx = (x0 - x1) * (1 - k / n)
+            fr_.append((D + .4 + 3.6 * (k - .5) / n, f"transform:translate({xx + (x0 - x1) / n / 2:.0f}px,-10px) rotate({(-1) ** k * 3}deg)"))
+            fr_.append((D + .4 + 3.6 * k / n, f"transform:translate({xx:.0f}px,0) rotate(0deg)"))
+        return kf(name, fr_ + extra_frames)
+    css.append(walk("fd_dv", 90, DV_X, [
+        (tWin + 1.0, "transform:none"),
+        (tWin + 1.2, "transform:translateY(-8px)"), (tWin + 1.4, "transform:none"), (tWin + 1.6, "transform:translateY(-8px)"),
+        (tWin + 1.8, "transform:none"), (tWin + 2.0, "transform:translateY(-8px)"), (tWin + 2.2, "transform:none"),
+        (D + 20.0, "transform:none"), (D + 20.6, "transform:translateX(-20px) rotate(-12deg)"),
+        (D + 21.0, "transform:translateX(-10px) rotate(-6deg);animation-timing-function:cubic-bezier(.6,0,.9,.5)"),
+        (D + 22.0, f"transform:translate({(550 - DV_X) * .5:.0f}px,-{(AH - BH2_Y - DV_H / 2) * .5:.0f}px) rotate(260deg) scale(1.3,.7)"),
+        (D + 22.9, f"transform:translate({550 - DV_X}px,-{AH - BH2_Y - DV_H / 2:.0f}px) rotate(900deg) scale(.05,.02)"),
+        (D + 22.95, f"transform:translate({550 - DV_X}px,-{AH - BH2_Y - DV_H / 2:.0f}px) scale(0)")]))
+    css.append(walk("fd_bz", 1010, BZ_X, [
+        (tWin, "transform:none;opacity:1;filter:none"),
+        (tWin + .15, "transform:translate(30px,-20px) rotate(14deg);opacity:1;filter:brightness(2) drop-shadow(0 0 20px #2BD96B)"),
+        (tWin + 1.2, "transform:translate(260px,-200px) rotate(70deg) scale(.6);opacity:0;filter:brightness(3) drop-shadow(0 0 20px #2BD96B)"),
+        (D + 24.9, f"transform:translate({WH[0] - BZ_X}px,-{AH - WH[1] - BZ_H / 2:.0f}px) scale(0) rotate(-540deg);opacity:0;filter:brightness(3)"),
+        (D + 25.0, f"transform:translate({WH[0] - BZ_X}px,-{AH - WH[1] - BZ_H / 2:.0f}px) scale(.1) rotate(-540deg);opacity:1;filter:brightness(3);"
+                   "animation-timing-function:cubic-bezier(.2,.6,.4,1)"),
+        (D + 26.2, "transform:translate(30px,-90px) scale(.75,.56) rotate(-20deg);opacity:1;filter:brightness(1.4);animation-timing-function:cubic-bezier(.6,0,.8,.4)"),
+        (D + 26.7, "transform:scale(.86,.46);opacity:1;filter:none"), (D + 27.0, "transform:scale(.75,.56);opacity:1;filter:none"),
+        (D + 27.4, "transform:translateY(-22px) scale(.75,.56);opacity:1;filter:none"),
+        (D + 27.8, "transform:scale(.75,.56);opacity:1;filter:none")]))
+    css.append(kf("fd_wd", [(D, "transform:rotate(55deg)"), (D + 4.6, f"transform:rotate(55deg);animation-timing-function:{io}"),
+                            (D + 5.6, "transform:rotate(-8deg)"), (tWin + 1.0, "transform:rotate(-8deg)"),
+                            (tWin + 1.4, "transform:rotate(-50deg)")]))
+    css.append(kf("fd_wb", [(D, "transform:rotate(-55deg)"), (D + 4.8, f"transform:rotate(-55deg);animation-timing-function:{io}"),
+                            (D + 5.8, "transform:rotate(8deg)")]))
+    # bubbles
+    css.append(kf("fd_bb", [(tR - .5, "opacity:0;transform:scale(.2) rotate(-6deg)"),
+                            (tR - .2, f"opacity:1;transform:scale(1.1) rotate(-3deg);animation-timing-function:{slam}"),
+                            (tR, "opacity:1;transform:scale(1) rotate(-3deg)"), (tR + 2.6, "opacity:1;transform:scale(1) rotate(-3deg)"),
+                            (tR + 3.0, "opacity:0;transform:scale(.9) rotate(-3deg)")]))
+    css.append(kf("fd_bd", [(tG - .5, "opacity:0;transform:scale(.2) rotate(5deg)"),
+                            (tG - .2, f"opacity:1;transform:scale(1.15) rotate(3deg);animation-timing-function:{slam}"),
+                            (tG, "opacity:1;transform:scale(1) rotate(3deg)"), (tG + 2.8, "opacity:1;transform:scale(1) rotate(3deg)"),
+                            (tG + 3.2, "opacity:0;transform:scale(.9) rotate(3deg)")]))
+    css.append(onoff("fd_bl", tWin + 1.0, tWin + 3.8, .3, .4))
+    # the spells: red from Buzz's tip, green from the twin's, meeting and shoving back and forth
+    red = [(tR - .01, "clip-path:inset(0 0 0 100%);opacity:1"), (tR + .35, "clip-path:inset(0 0 0 50%);opacity:1")]
+    grn = [(tG - .01, "clip-path:inset(0 100% 0 0);opacity:1"), (tG + .35, "clip-path:inset(0 50% 0 0);opacity:1")]
+    ball = [(tM - .01, "opacity:0;transform:translateX(0) scale(.2)"), (tM, "opacity:1;transform:translateX(0) scale(1.4)")]
+    W = TIP_R - TIP_L
+    for tt, c in clash:
+        e = f";animation-timing-function:{io}"
+        red.append((tt, f"clip-path:inset(0 0 0 {c * 100:.0f}%);opacity:1{e}"))
+        grn.append((tt, f"clip-path:inset(0 {100 - c * 100:.0f}% 0 0);opacity:1{e}"))
+        ball.append((tt, f"opacity:1;transform:translateX({(c - .5) * W:.0f}px) scale(1){e}"))
+    red += [(tWin, "clip-path:inset(0 0 0 99%);opacity:1"), (tWin + .05, "clip-path:inset(0 0 0 100%);opacity:0")]
+    grn += [(tWin, "clip-path:inset(0 0% 0 0);opacity:1"), (tWin + .9, "clip-path:inset(0 0% 0 0);opacity:1"),
+            (tWin + 1.3, "clip-path:inset(0 0% 0 0);opacity:0")]
+    ball += [(tWin, f"opacity:1;transform:translateX({W / 2:.0f}px) scale(2.6)"), (tWin + .6, f"opacity:0;transform:translateX({W / 2:.0f}px) scale(4)")]
+    css.append(kf("fd_red", red) + kf("fd_grn", grn) + kf("fd_ball", ball))
+    css.append(kf("fd_tipr", [(tR - .3, "opacity:0;transform:scale(.3)"), (tR, "opacity:1;transform:scale(1)"),
+                              (tWin, "opacity:1;transform:scale(1)"), (tWin + .1, "opacity:0;transform:scale(.3)")]))
+    css.append(kf("fd_tipg", [(tG - .3, "opacity:0;transform:scale(.3)"), (tG, "opacity:1;transform:scale(1)"),
+                              (tWin + 1.0, "opacity:1;transform:scale(1)"), (tWin + 1.4, "opacity:0;transform:scale(.3)")]))
+    css.append(kf("fd_gflash", [(tWin - .01, "opacity:0;transform:scale(.3)"), (tWin + .1, "opacity:1;transform:scale(1)"),
+                                (tWin + 1.4, "opacity:0;transform:scale(2.2)")]))
+    css.append(kf("fd_sface", [(D + 19.6, "opacity:0"), (D + 20.0, "opacity:1")]))      # it sees the hole coming...
+    css.append(kf("fd_gface", [(D + 19.6, "opacity:1"), (D + 20.0, "opacity:0")]))      # ...and the grin is gone
+    # the black hole slides in from the left to the middle, swallows him, and implodes
+    css.append(kf("fd_bh", [(D + 17.8, "opacity:0;transform:translateX(-900px) scale(.6)"),
+                            (D + 18.0, f"opacity:1;transform:translateX(-900px) scale(.6);animation-timing-function:{eout}"),
+                            (D + 20.0, "opacity:1;transform:translateX(0) scale(.6)"),
+                            (D + 22.9, "opacity:1;transform:translateX(0) scale(.72);animation-timing-function:cubic-bezier(.7,0,.95,.5)"),
+                            (D + 23.3, "opacity:1;transform:translateX(0) scale(.005) rotate(200deg)"),
+                            (D + 23.35, "opacity:0;transform:translateX(0) scale(0)")]))
+    css.append(kf("fd_bx", [(D + 23.25, "opacity:0;transform:scale(.1)"), (D + 23.35, "opacity:1;transform:scale(1)"),
+                            (D + 24.4, "opacity:0;transform:scale(2.4)")]))
+    # ...and a white hole opens on the other side, and lets him out
+    css.append(kf("fd_wh", [(D + 24.0, "opacity:0;transform:scale(0) rotate(0deg)"),
+                            (D + 24.9, f"opacity:1;transform:scale(1) rotate(90deg);animation-timing-function:{io}"),
+                            (D + 26.4, "opacity:1;transform:scale(1) rotate(200deg)"),
+                            (D + 27.2, "opacity:0;transform:scale(0) rotate(300deg)")]))
+    css.append(
+        ".hero .fduel{position:fixed;inset:0;z-index:9055;pointer-events:none;opacity:0;visibility:hidden;overflow:hidden;"
+        "background:radial-gradient(circle at 78% 16%,#E9F4D8 0 4.5vh,rgba(200,230,180,.35) 6vh,rgba(120,170,120,.12) 16vh,transparent 30vh),"
+        f"url(\"{star_tile('#CFE8D0', .12)}\") 0 0/18px 18px,"
+        "linear-gradient(180deg,#05090A 0,#0B1712 45%,#16241B 70%,#070A08 100%);" + anim("fduel") + "}"
+        ".hero .fduel .fog{position:absolute;left:-20%;right:-20%;height:38vh;pointer-events:none;mix-blend-mode:screen;"
+        "background:radial-gradient(ellipse at 30% 50%,rgba(190,215,200,.22),transparent 60%),"
+        "radial-gradient(ellipse at 75% 60%,rgba(190,215,200,.18),transparent 55%);filter:blur(12px);"
+        "animation:fdfog 24s ease-in-out infinite alternate}"
+        ".hero .fduel .fog.a{bottom:-6vh}.hero .fduel .fog.b{bottom:18vh;opacity:.6;animation-duration:31s;animation-direction:alternate-reverse}"
+        "@keyframes fdfog{from{transform:translateX(-8%)}to{transform:translateX(8%)}}"
+        ".hero .fduel .prop{position:absolute;transform-origin:50% 100%;transform:rotateX(-90deg);"
+        "background:center bottom/100% 100% no-repeat;filter:drop-shadow(0 0 10px rgba(150,200,160,.15))}"
+        ".hero .fduel .crow{position:absolute;top:22vh;left:-10vw;width:3vh;height:1.4vh;"
+        "background:#020302;clip-path:polygon(0 30%,40% 60%,50% 20%,60% 60%,100% 30%,55% 100%,45% 100%);"
+        "animation:fdcrow 14s linear infinite}.hero .fduel .crow.b{top:30vh;animation-delay:-6s;animation-duration:18s}"
+        "@keyframes fdcrow{to{transform:translateX(130vw) translateY(-6vh)}}"
+        ".hero .fduel .jit{position:absolute;inset:0;" + anim("fd_jit") + "}"
+        ".hero .fduel .cam{position:absolute;inset:0;perspective:1300px;perspective-origin:50% 30%}"
+        ".hero .fduel .floor{position:absolute;left:50%;top:50%;width:1100px;height:700px;margin:-350px 0 0 -550px;"
+        f"transform-style:preserve-3d;background:url(\"{mat_svg()}\") center/100% 100%;" + anim("fd_cam") + "}"
+        f".hero .fduel .actors{{position:absolute;left:0;top:{350 - AH}px;width:{AW}px;height:{AH}px;transform-origin:50% 100%;"
+        "transform:rotateX(-90deg)}"
+        ".hero .fduel .actors>*{position:absolute}"
+        f".hero .fduel .dv{{left:{DV_X - DV_W / 2}px;bottom:0;width:{DV_W}px;height:{DV_H}px;transform-origin:50% 50%;{anim('fd_dv')}}}"
+        f".hero .fduel .bz{{left:{BZ_X - BZ_W / 2}px;bottom:0;width:{BZ_W}px;height:{BZ_H}px;transform-origin:50% 100%;{anim('fd_bz')}}}"
+        ".hero .fduel .dv>img,.hero .fduel .bz>img{position:absolute;inset:0;width:100%;height:100%}"
+        ".hero .fduel .dv>img{filter:drop-shadow(0 0 16px rgba(255,30,50,.7))}"
+        ".hero .fduel .dv>img.g{" + anim("fd_gface") + "}.hero .fduel .dv>img.s{opacity:0;" + anim("fd_sface") + "}"
+        ".hero .fduel .bz>img{image-rendering:pixelated;filter:drop-shadow(0 0 14px rgba(120,170,255,.6))}"
+        f".hero .fduel .wd{{position:absolute;left:115px;top:{162 - 6.5}px;width:{WAND_L}px;height:13px;transform-origin:0 50%;{anim('fd_wd')}}}"
+        f".hero .fduel .wb{{position:absolute;left:{20 - WAND_L}px;top:{157 - 6.5}px;width:{WAND_L}px;height:13px;"
+        f"transform-origin:100% 50%;{anim('fd_wb')}}}"
+        ".hero .fduel .wd img,.hero .fduel .wb img{width:100%;height:100%;display:block}"
+        f".hero .fduel .beam{{left:{TIP_L}px;top:{TIP_Y - 40}px;width:{W}px;height:80px;opacity:0}}"
+        ".hero .fduel .beam img{width:100%;height:100%;display:block;animation:fdflick .09s steps(2) infinite}"
+        "@keyframes fdflick{50%{opacity:.82}}"
+        ".hero .fduel .beam.r{" + anim("fd_red") + "}.hero .fduel .beam.g{" + anim("fd_grn") + "}"
+        f".hero .fduel .ball{{left:{TIP_L + W / 2 - 40}px;top:{TIP_Y - 40}px;width:80px;height:80px;opacity:0;{anim('fd_ball')}}}"
+        ".hero .fduel .ball::before{content:'';position:absolute;inset:0;border-radius:50%;"
+        "background:radial-gradient(circle,#fff 0 18%,#FFF3B0 30%,rgba(255,200,90,.6) 48%,transparent 70%);"
+        "animation:fdpulse .12s ease-in-out infinite alternate}"
+        "@keyframes fdpulse{to{transform:scale(1.25)}}"
+        ".hero .fduel .ball i{position:absolute;left:40px;top:39px;width:16px;height:2px;border-radius:2px;"
+        "background:var(--c);box-shadow:0 0 6px var(--c);transform-origin:0 50%;opacity:0;"
+        "animation:fdspk .55s cubic-bezier(.2,.6,.4,1) infinite}"
+        "@keyframes fdspk{0%{opacity:1;transform:rotate(var(--r)) translateX(4px) scaleX(.4)}"
+        "100%{opacity:0;transform:rotate(var(--r)) translateX(var(--d)) scaleX(1.4)}}"
+        ".hero .fduel .tip{width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;opacity:0}"
+        f".hero .fduel .tip.r{{left:{TIP_R}px;top:{TIP_Y}px;background:radial-gradient(circle,#fff 0 15%,#FF4A4A 35%,transparent 70%);"
+        + anim("fd_tipr") + "}"
+        f".hero .fduel .tip.g{{left:{TIP_L}px;top:{TIP_Y}px;background:radial-gradient(circle,#fff 0 15%,#38FF7A 35%,transparent 70%);"
+        + anim("fd_tipg") + "}"
+        f".hero .fduel .gflash{{left:{BZ_X - 260}px;top:{TIP_Y - 260}px;width:520px;height:520px;border-radius:50%;opacity:0;"
+        "background:radial-gradient(circle,#E8FFF0 0 10%,rgba(56,255,122,.8) 30%,rgba(20,180,80,.3) 50%,transparent 70%);"
+        + anim("fd_gflash") + "}"
+        ".hero .fduel .bub{padding:14px 22px 15px;background:#fff;border:4px solid #0A0B10;border-radius:18px;"
+        "font:italic 800 30px/1 'Plus Jakarta Sans',system-ui,sans-serif;letter-spacing:.01em;white-space:nowrap;opacity:0;"
+        "box-shadow:6px 6px 0 #0A0B10}"
+        ".hero .fduel .bub::after{content:'';position:absolute;bottom:-20px;width:22px;height:22px;background:#fff;"
+        "border-right:4px solid #0A0B10;border-bottom:4px solid #0A0B10;transform:skewX(30deg) rotate(45deg)}"
+        f".hero .fduel .bub.b{{right:{AW - BZ_X - 60}px;top:{AH - BZ_H - 120}px;color:#E0283C;transform-origin:80% 100%;{anim('fd_bb')}}}"
+        ".hero .fduel .bub.b::after{right:44px}"
+        f".hero .fduel .bub.d{{left:{DV_X - 70}px;top:{AH - DV_H - 120}px;color:#16B850;transform-origin:20% 100%;{anim('fd_bd')}}}"
+        ".hero .fduel .bub.d::after{left:44px}"
+        f".hero .fduel .bub.l{{left:{DV_X - 40}px;top:{AH - DV_H - 110}px;color:#0A0B10;font-size:26px;{anim('fd_bl')}}}"
+        ".hero .fduel .bub.l::after{left:40px}"
+        f".hero .fduel .dbh{{left:550px;top:{BH2_Y}px;width:0;height:0;opacity:0;{anim('fd_bh')}}}"
+        + _bh_rules(".hero .fduel .dbh", 1.0) +
+        f".hero .fduel .dbx{{left:400px;top:{BH2_Y - 150}px;width:300px;height:300px;border-radius:50%;opacity:0;"
+        "background:radial-gradient(circle,#fff 0 12%,rgba(255,230,200,.8) 26%,rgba(255,160,90,.25) 50%,transparent 70%);"
+        + anim("fd_bx") + "}"
+        f".hero .fduel .dwh{{left:{WH[0] - 130}px;top:{WH[1] - 130}px;width:260px;height:260px;opacity:0;{anim('fd_wh')}}}"
+        ".hero .fduel .dwh::before{content:'';position:absolute;inset:-60%;border-radius:50%;"
+        f"background:url(\"{_speed_svg()}\") center/100% 100%;opacity:.5;animation:fbhspin 18s linear infinite}}"
+        ".hero .fduel .dwh::after{content:'';position:absolute;inset:0;border-radius:50%;"
+        "background:radial-gradient(circle,#fff 0 30%,#E6F6FF 40%,rgba(150,210,255,.75) 52%,rgba(104,220,175,.3) 64%,transparent 72%);"
+        "box-shadow:0 0 80px 30px rgba(200,235,255,.6)}"
+        ".hero .fduel .wf{position:absolute;inset:0;background:#fff;" + anim("fd_wf") + "}")
+    return "".join(css)
+
+
+def duel_html() -> str:
+    import random as _r
+    rnd = _r.Random(8)
+    sparks = "".join(f'<i style="--r:{rnd.uniform(0, 360):.0f}deg;--d:{rnd.uniform(40, 110):.0f}px;'
+                     f'--c:{rnd.choice(["#FF4A4A", "#38FF7A", "#FFF3B0", "#FFFFFF", "#FFC861"])};'
+                     f'animation-delay:-{rnd.uniform(0, .55):.2f}s"></i>' for _ in range(22))
+    flashes = "".join(f'<i class="cf" style="left:{x}vw;top:{y}vh;animation-delay:-{d}s"></i>'
+                      for x, y, d in [(12, 20, .3), (86, 26, 1.1), (30, 12, 1.9), (70, 14, .7), (48, 22, 2.2), (92, 60, 1.5)])
+    card = ('<div class="fcard"><div class="shk"><i class="beam l"></i><i class="beam r"></i>' + flashes +
+            '<div class="top">Main event<small>For the fate of your landing page</small></div>'
+            f'<div class="fl"><img src="{devil_svg(True)}" alt=""></div>'
+            f'<div class="fr"><img src="{sprite_uri("guy")}" alt=""></div>'
+            '<div class="nm l"><b>The Void</b><span>RED CORNER · ∞ WINS</span></div>'
+            '<div class="nm r"><b>Buzz</b><span>BLUE CORNER · 7 MISSIONS</span></div>'
+            '<i class="boom"></i><div class="vs">VS</div>'
+            f'<div class="wl"><img src="{wand_svg("bone")}" alt=""><i></i></div>'
+            f'<div class="wr"><img src="{wand_svg("holly", True)}" alt=""><i></i></div>'
+            '<i class="tg l"></i><i class="tg r"></i>'
+            '<div class="wt l">BONE WAND · CURSED CORE · 13½″</div><div class="wt r">HOLLY WAND · STAR CORE · 11″</div>'
+            '</div><i class="wf"></i></div>')
+    bh = ('<span class="dbh"><i class="glow"></i><span class="tilt"><i></i><i></i></span><i class="halo"></i>'
+          '<i class="core"></i><span class="tilt front"><i></i><i></i></span></span>')
+    props = "".join(f'<i class="prop" style="left:{x - w / 2:.0f}px;top:{y - h}px;width:{w}px;height:{h}px;'
+                    f'background-image:url(&quot;{prop_svg(k)}&quot;)"></i>' for k, x, y, w, h in PROPS)
+    duel = ('<div class="fduel"><i class="crow"></i><i class="crow b"></i><div class="jit"><div class="cam"><div class="floor">'
+            + props + '<div class="actors">'
+            + bh +
+            f'<div class="dv"><img class="g" src="{devil_svg(True)}" alt=""><img class="s" src="{devil_svg(True, True)}" alt=""><span class="wd"><img src="{wand_svg("bone")}" alt=""></span></div>'
+            f'<div class="bz"><img src="{sprite_uri("guy")}" alt=""><span class="wb"><img src="{wand_svg("holly", True)}" alt=""></span></div>'
+            f'<span class="beam g"><img src="{beam_svg("#38FF7A", "#0FD45A", 1)}" alt=""></span>'
+            f'<span class="beam r"><img src="{beam_svg("#FF4A4A", "#E0101E", 2)}" alt=""></span>'
+            f'<i class="tip g"></i><i class="tip r"></i><span class="ball">{sparks}</span><i class="gflash"></i>'
+            '<i class="dbx"></i><i class="dwh"></i>'
+            '<span class="bub b">EXPELLIARMUS!</span><span class="bub d">AVADA KEDAVRA!</span><span class="bub l">HA. HA. HA.</span>'
+            '</div></div></div><i class="fog b"></i><i class="fog a"></i></div><i class="wf"></i></div>')
+    return ('<div class="fdevs"></div>'
+            f'<div class="fdev"><img src="{devil_svg(True)}" alt=""></div>' + card + duel)
+
+
+BLOCKS = _blocks()
+HERO_CSS = _hero_css()
 
 
 
@@ -2748,7 +3901,6 @@ def stars_html() -> str:
             f'<div class="twinkles">{tw}</div>')
 
 
-INTRO_T = 15.4     # seconds the opening rift-and-hello takes (unhurried, with a long hello)
 
 
 def impact_html() -> str:
@@ -2982,7 +4134,9 @@ def map_html() -> str:
             f'<h1>{stairs_html()}'
             f'<div class="hbw"><div class="hb"><img class="p0" src="{sprite_uri("guy20")}" alt=""><img class="p1" src="{sprite_uri("salute20")}" alt="">'
             f'<img class="p2" src="{sprite_uri("sitlong")}" alt=""><img class="p6" src="{sprite_uri("lielong")}" alt=""><img class="p3" src="{sprite_uri("back20")}" alt="">'
-            f'<img class="p4" src="{sprite_uri("backl20")}" alt=""><img class="p5" src="{sprite_uri("backr20")}" alt=""></div></div>'
+            f'<img class="p4" src="{sprite_uri("backl20")}" alt=""><img class="p5" src="{sprite_uri("backr20")}" alt="">'
+            f'<img class="p7" src="{sprite_uri("backstand20")}" alt=""><img class="p8" src="{sprite_uri("backgun20")}" alt=""></div></div>'
+            f'{fall_html()}{duel_html()}'
             f'{ladder_html()}'
             f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>{impact_html()}'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
