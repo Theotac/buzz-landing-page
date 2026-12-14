@@ -2385,6 +2385,10 @@ def _hero_css() -> str:
                f"{pc(t_pull + PULL_T + .4)},100%{{opacity:0;transform:scaleY(0)}}}}"
                "@keyframes beamscan{to{background-position:0 0,0 7px}}")
     rocket_extra = ufo_css
+    # a plain on/off switch as well, so no browser can show the rocket before its pad exists
+    rocket_extra += (f".hero .hr>img:first-child{{visibility:hidden;animation:hrvis {HOP_T}s step-end infinite}}"
+                     f"@keyframes hrvis{{0%{{visibility:hidden}}{pc(t_rk)}{{visibility:visible}}"
+                     f"{pc(t_pull + PULL_T + .1)}{{visibility:hidden}}100%{{visibility:hidden}}}}")
     rocket = (rocket_extra + "@keyframes hr{" + "".join(rk) + "}"
               + "@keyframes fire{0%{opacity:0}" + f"{pc(t_in + .1)}{{opacity:0}}{pc(t_in + .15)}{{opacity:1}}"
               f"{pc(t_go + FLY_T - .6)}{{opacity:1}}{pc(t_go + FLY_T)}{{opacity:0}}100%{{opacity:0}}}}")
