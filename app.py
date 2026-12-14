@@ -32,11 +32,11 @@ STEPS = [
 
 # Start page: a launch path. The rocket climbs a dashed trail from Spark (bottom) to Launch (top).
 NAVY, MINT, MINT_DARK = "#141B34", "#6ED3A6", "#249766"
-MAP_W, MAP_H = 1120, 760
+MAP_W, MAP_H = 1120, 716
 TRAIL_X = 800                    # the trail runs straight up here
-PAD_Y, TOP_Y = 736, 70           # launch pad at the bottom, end of the trail at the top
+PAD_Y, TOP_Y = 700, 62           # launch pad at the bottom, end of the trail at the top
 STOP_W = 212
-NODE_Y = [688 - i * 96 for i in range(7)]  # one node per stop, bottom to top
+NODE_Y = [652 - i * 91 for i in range(7)]  # one node per stop, bottom to top
 # Cards alternate right/left of the trail, starting on the right.
 STOPS = [(TRAIL_X + 44 + STOP_W // 2 if i % 2 == 0 else TRAIL_X - 44 - STOP_W // 2, y) for i, y in enumerate(NODE_Y)]
 
@@ -148,7 +148,7 @@ st.html(f"""
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   color: #1C1B19;
 }}
-.block-container {{ max-width: 1640px; padding: 2rem 3rem 1.5rem 3rem; }}
+.block-container {{ max-width: 1640px; padding: 0 3rem 1.5rem 3rem; }}
 
 /* top bar */
 .topbar {{ display:flex; align-items:baseline; justify-content:space-between; margin: 0 0 1.8rem 0; }}
@@ -264,7 +264,22 @@ st.html(f"""
 .st-key-map  {{ animation: zoomOut .75s cubic-bezier(.16,.84,.24,1) backwards; }}
 
 /* top bar with the overview button */
-.st-key-top {{ margin-bottom: 1.2rem; }}
+.st-key-banner, .st-key-top {{ width:100vw !important; max-width:none !important; flex:none !important;
+  margin-left:calc(50% - 50vw); box-sizing:border-box; }}
+.st-key-banner > div {{ flex:0 0 auto !important; width:auto !important; }}
+.st-key-top {{ margin-top:-1rem; }}
+.st-key-banner {{ background:{NAVY}; padding:10px 3rem; justify-content:center; gap:22px !important; }}
+.st-key-banner .bt {{ color:#fff; font-size:16px; font-weight:600; letter-spacing:-0.01em; white-space:nowrap; }}
+.st-key-banner .bt span {{ background-repeat:no-repeat; background-position:0 100%; background-size:100% 6px; padding-bottom:3px; }}
+.st-key-banner_go button {{ background:{MINT} !important; border:none !important; border-radius:999px !important;
+  padding:.35rem 1.1rem !important; box-shadow:none !important; min-height:0; }}
+.st-key-banner_go button p {{ color:{NAVY} !important; font-weight:700 !important; font-size:15px !important; }}
+.st-key-banner_go button:hover {{ filter:brightness(1.05); transform:translateY(-1px); }}
+.st-key-banner_go button:active {{ transform:translateY(1px) scale(.97); }}
+.st-key-banner .left {{ display:flex; align-items:center; gap:10px; color:#fff; font-size:15px; font-weight:500; white-space:nowrap; }}
+.st-key-banner .left b {{ background:#fff; color:{NAVY}; border-radius:8px; min-width:34px; height:34px; display:inline-flex;
+  align-items:center; justify-content:center; font-size:18px; font-weight:800; }}
+.st-key-top {{ background:#FFFFFF; padding:14px 3rem; margin-bottom:1.4rem; box-shadow:0 1px 0 rgba(20,27,52,.06), 0 6px 18px rgba(20,27,52,.04); }}
 .st-key-top .topbar {{ margin:0; }}
 /* top-right nav, like learneai.com: navy text links, rounded mint underline on the current one */
 .st-key-navlinks {{ margin-left:auto; gap:2.2rem !important; width:auto !important; flex:none; }}
@@ -281,7 +296,7 @@ st.html(f"""
 .st-key-map {{ position:relative; height:{MAP_H}px; width:{MAP_W}px !important; margin:0 auto; flex:none; gap:0; }}
 .mapart {{ position:relative; height:{MAP_H}px; }}
 .mapart .trail {{ position:absolute; inset:0; background-repeat:no-repeat; background-size:{MAP_W}px {MAP_H}px; }}
-.hero {{ position:absolute; left:0; top:190px; width:520px; color:{NAVY}; }}
+.hero {{ position:absolute; left:0; top:160px; width:520px; color:{NAVY}; }}
 .hero h1 {{ font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-weight:800; font-size:62px; line-height:1;
   letter-spacing:-0.045em; margin:0 0 22px 0; color:{NAVY}; padding:0; }}
 .hero h1 .swoosh {{ background-repeat:no-repeat; background-position:0 92%; background-size:100% 16px; padding-bottom:4px; }}
@@ -579,6 +594,22 @@ def map_html() -> str:
 # --------------------------------------------------------------------------- #
 # Page
 # --------------------------------------------------------------------------- #
+
+def banner_go() -> None:
+    nxt = next((i for i in range(len(STEPS)) if not is_done(i)), len(STEPS) - 1)
+    ss.view = "card"
+    ss.step = nxt
+    ss.reached = max(ss.reached, nxt)
+
+
+_left = len(STEPS) - sum(is_done(i) for i in range(len(STEPS)))
+_under = svg_uri("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'>"
+                 f"<path d='M2 5 C60 2 140 2 198 4' fill='none' stroke='{MINT}' stroke-width='3' stroke-linecap='round'/></svg>")
+with st.container(horizontal=True, vertical_alignment="center", key="banner"):
+    st.html(f'<div class="bt">Build your first landing page: '
+            f'<span style="background-image:url(&quot;{_under}&quot;)">launch it this week</span></div>')
+    st.button("Start  →" if ss.view == "map" and not ss.visited else "Continue  →", key="banner_go", on_click=banner_go)
+    st.html(f'<div class="left"><b>{_left}</b>{"mission" if _left == 1 else "missions"} left</div>')
 
 with st.container(horizontal=True, vertical_alignment="center", key="top"):
     st.html('<div class="topbar"><div class="brand">LearnEAI<span>Build your first landing page</span></div></div>')
