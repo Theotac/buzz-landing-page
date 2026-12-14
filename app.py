@@ -1243,14 +1243,21 @@ def draft_html() -> str:
 
 def left_inspire() -> None:
     names = list(STYLES)
-    for i, col in grid(len(names), 2):
-        name, t = names[i], STYLES[names[i]]
-        inner = (f'<div class="win"><div class="wbar"><i></i><i></i><i></i></div>'
-                 f'<div class="wview shot sm"><img src="{inspo_src(t["ref"])}" alt="{t["ref"]}"></div></div>'
-                 f'<div class="cap"><b>{name}</b>'
-                 f'<a href="https://{t["ref"]}" target="_blank" rel="noopener">{t["ref"]} ↗</a></div>')
-        with col:
-            tile("insp", i, inner, ss.style == name, pick_style, cls="wt")
+    # hovering one window grows it and shrinks the other three
+    st.html("<style>.st-key-inspg [class*='st-key-tile_insp_']{transition:transform .45s cubic-bezier(.2,.8,.2,1),"
+            "opacity .45s ease,filter .45s ease;position:relative}"
+            ".st-key-inspg:has([class*='st-key-tile_insp_']:hover) [class*='st-key-tile_insp_']:not(:hover)"
+            "{transform:scale(.8);opacity:.5;filter:saturate(.6)}"
+            ".st-key-inspg [class*='st-key-tile_insp_']:hover{transform:scale(1.14);z-index:20}</style>")
+    with st.container(key="inspg"):
+        for i, col in grid(len(names), 2):
+            name, t = names[i], STYLES[names[i]]
+            inner = (f'<div class="win"><div class="wbar"><i></i><i></i><i></i></div>'
+                     f'<div class="wview shot sm"><img src="{inspo_src(t["ref"])}" alt="{t["ref"]}"></div></div>'
+                     f'<div class="cap"><b>{name}</b>'
+                     f'<a href="https://{t["ref"]}" target="_blank" rel="noopener">{t["ref"]} ↗</a></div>')
+            with col:
+                tile("insp", i, inner, ss.style == name, pick_style, cls="wt")
 
 
 def left_draft() -> None:
