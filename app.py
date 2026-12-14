@@ -1336,7 +1336,7 @@ def rail_html(active: int) -> str:
     spine = ""
     for i in range(n - 1):
         y_a, y_b = ys[i] + chip_h, ys[i + 1]
-        flown = i < active and is_done(i)
+        flown = i < active                                     # every hop the rocket has already made
         spine += (f'<i class="leg{" flown" if flown else ""}" style="top:{y_a:.0f}px;height:{y_b - y_a:.0f}px"></i>'
                   f'<b class="wp{" flown" if flown else ""}" style="top:{(y_a + y_b) / 2:.0f}px">{"✦" if flown else ""}</b>')
     chips = spine
