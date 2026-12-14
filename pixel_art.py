@@ -100,11 +100,12 @@ def sprite_uri(name: str) -> str:
     rows = SPRITES[name]
     size = max(12, len(rows), max(len(r) for r in rows))
     top = (size - len(rows)) // 2
+    left = (size - max(len(r) for r in rows)) // 2
     rects = []
     for y, row in enumerate(rows):
         for x, ch in enumerate(row):
             if ch in PALETTE:
-                rects.append(f"<rect x='{x}' y='{y + top}' width='1.02' height='1.02' fill='{PALETTE[ch]}'/>")
+                rects.append(f"<rect x='{x + left}' y='{y + top}' width='1.02' height='1.02' fill='{PALETTE[ch]}'/>")
     svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {size} {size}' "
            f"shape-rendering='crispEdges'>{''.join(rects)}</svg>")
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
@@ -154,9 +155,9 @@ for _n, _g in _poses().items():
 
 
 # A pixel rocket to match the astronaut: navy outline, white body, mint window and fins.
-_RK = ["....kkkk....",
+_RK = [".....kk.....",
+       "....kwwk....",
        "...kwwwwk...",
-       "..kwwwwwwk..",
        "..kwwwwwwk..",
        "..kwwkkwwk..",
        "..kwkggkwk..",
@@ -269,3 +270,32 @@ def _ladder(cells_w, cells_h, x0, y0, x1, y1):
                 elif abs(d) < 1.7 and abs((u % 3.4) - 1.7) < .5:
                     g[y][x] = "G"
     return ["".join(r) for r in g]
+
+
+def _moon(n=30):
+    """A pixel crescent moon (n x n), opening to the upper right, with a navy outline and soft shading."""
+    import math
+    cx, cy, R = n / 2 - .5, n / 2 - .5, n / 2 - 1.2
+    ix, iy, r = cx + n * .2, cy - n * .2, R * .82
+    inside = lambda x, y: math.hypot(x - cx, y - cy) <= R and math.hypot(x - ix, y - iy) > r  # noqa: E731
+    g = [["."] * n for _ in range(n)]
+    for y in range(n):
+        for x in range(n):
+            if inside(x, y):
+                # light from the upper left: cream, warmer towards the lower right
+                d = (x - cx) * .5 + (y - cy) * .8
+                g[y][x] = "m" if d < 2 else "M"
+    out = [r_[:] for r_ in g]
+    for y in range(n):
+        for x in range(n):
+            if g[y][x] != "." and any(not (0 <= y + dy < n and 0 <= x + dx < n) or g[y + dy][x + dx] == "."
+                                      for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                out[y][x] = "k"
+    for x_, y_ in ((7, 13), (8, 13), (7, 14), (11, 20), (12, 20)):    # a couple of craters
+        if out[y_][x_] in "mM":
+            out[y_][x_] = "c"
+    return ["".join(r_) for r_ in out]
+
+
+PALETTE.update({"m": "#FFF3C4", "M": "#F7DF8E", "c": "#EBD9A0"})
+SPRITES["moon"] = _moon()
