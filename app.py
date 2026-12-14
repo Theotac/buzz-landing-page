@@ -36,7 +36,7 @@ STEPS = [
 ]
 
 # Start page: a launch path. The rocket climbs a dashed trail from Spark (bottom) to Launch (top).
-NAVY, MINT, MINT_DARK = "#141B34", "#6ED3A6", "#249766"
+NAVY, MINT, MINT_DARK = "#16203B", "#68DCAF", "#227E65"
 MAP_W, MAP_H = 1120, 716
 TRAIL_X = 800                    # the trail runs straight up here
 PAD_Y, TOP_Y = 700, 62           # launch pad at the bottom, end of the trail at the top
@@ -454,8 +454,8 @@ st.html(f"""
 .rail {{ position:relative; height:{CARD_H}px; margin-left:-2rem; }}
 .rail .wire {{ position:absolute; left:0; right:{CHIP_W + 6 + RR_W + 4}px; top:0; height:{CARD_H}px;
   background-repeat:no-repeat; background-size:100% 100%; }}
-.rail .dot {{ position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#3FBF87;
-  box-shadow:0 0 0 4px rgba(110,211,166,.28); }}
+.rail .dot {{ position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#2C9A7B;
+  box-shadow:0 0 0 4px rgba(104,220,175,.28); }}
 .rail .rr {{ position:absolute; right:{CHIP_W + 6 + 4}px; width:{RR_W}px; height:{RR_H}px; margin-top:-{RR_H // 2}px;
   background-size:100% 100%; opacity:.9; }}
 @keyframes cruise {{ 0%,100% {{ transform:translateX(0); }} 50% {{ transform:translateX(3px); }} }}
@@ -691,7 +691,7 @@ st.html(f"""
 .phases span.done {{ color:{MINT_DARK}; }}
 .phases i {{ width:18px; height:2px; background:#E2DED6; border-radius:2px; display:block; }}
 .task {{ font-size:15px; color:#5F5A51; margin:-.4rem 0 .1rem; }}
-.tile.q.ok {{ border-color:{MINT}; background:#F3FBF7; box-shadow:0 0 0 3px rgba(110,211,166,.25); }}
+.tile.q.ok {{ border-color:{MINT}; background:#F3FBF7; box-shadow:0 0 0 3px rgba(104,220,175,.25); }}
 .tile.q.ok::after {{ content:"✓"; position:absolute; top:-8px; right:-8px; width:22px; height:22px; border-radius:50%;
   background:{MINT}; color:{NAVY}; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center;
   box-shadow:0 0 0 3px #fff; z-index:3; }}
@@ -1105,7 +1105,7 @@ def rail_html(active: int) -> str:
            # a soft solid trail underneath, a bold dashed line on top that flows towards the rocket
            f"<path d='M0,{y0:.0f} C55,{y0:.0f} 45,{y1:.0f} 100,{y1:.0f}' fill='none' stroke='{MINT}' "
            f"stroke-opacity='.28' stroke-width='9' stroke-linecap='round' vector-effect='non-scaling-stroke'/>"
-           f"<path d='M0,{y0:.0f} C55,{y0:.0f} 45,{y1:.0f} 100,{y1:.0f}' fill='none' stroke='#3FBF87' "
+           f"<path d='M0,{y0:.0f} C55,{y0:.0f} 45,{y1:.0f} 100,{y1:.0f}' fill='none' stroke='#2C9A7B' "
            f"stroke-width='3.5' stroke-dasharray='12 8' stroke-linecap='round' vector-effect='non-scaling-stroke'>"
            f"<animate attributeName='stroke-dashoffset' from='40' to='0' dur='3.5s' repeatCount='indefinite'/></path></svg>")
     uri = "data:image/svg+xml;utf8," + raw.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
@@ -1119,7 +1119,7 @@ def rail_html(active: int) -> str:
                 f"<defs><mask id='m'><path d='{d}' fill='none' stroke='#fff' stroke-width='8' pathLength='1' "
                 f"stroke-dasharray='.5 3' stroke-dashoffset='.5'><animate attributeName='stroke-dashoffset' "
                 f"values='.5;-.5' dur='{secs}s' fill='freeze' calcMode='spline' keyTimes='0;1' keySplines='.45 .05 .3 1'/>"
-                f"</path></mask></defs><path d='{d}' fill='none' stroke='#6ED3A6' stroke-width='2' "
+                f"</path></mask></defs><path d='{d}' fill='none' stroke='#68DCAF' stroke-width='2' "
                 f"stroke-linecap='round' stroke-dasharray='3 6' mask='url(#m)'/></svg>")
         turi = "data:image/svg+xml;utf8," + tsvg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
         trail = (f'<div class="trail" style="left:{x0}px;top:{y0b:.0f}px;width:{w}px;height:{h:.0f}px;'
@@ -1202,7 +1202,7 @@ def map_html() -> str:
                 f"<defs><mask id='m'><path d='{d}' fill='none' stroke='#fff' stroke-width='8' pathLength='1' "
                 f"stroke-dasharray='.5 3' stroke-dashoffset='.5'><animate attributeName='stroke-dashoffset' "
                 f"values='.5;-.5' dur='{secs}s' fill='freeze' calcMode='spline' keyTimes='0;1' keySplines='.45 .05 .3 1'/>"
-                f"</path></mask></defs><path d='{d}' fill='none' stroke='#6ED3A6' stroke-width='2' "
+                f"</path></mask></defs><path d='{d}' fill='none' stroke='#68DCAF' stroke-width='2' "
                 f"stroke-linecap='round' stroke-dasharray='3 6' mask='url(#m)'/></svg>")
         turi = "data:image/svg+xml;utf8," + tsvg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
         ftrail = (f'<div class="map-trail" style="left:{x0}px;top:{yb:.0f}px;width:{w}px;height:{h:.0f}px;'

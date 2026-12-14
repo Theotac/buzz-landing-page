@@ -6,8 +6,8 @@ import base64
 from functools import lru_cache
 
 PALETTE = {
-    "k": "#141B34",  # outline (LearnEAI navy)
-    "w": "#FFFFFF", "g": "#6ED3A6", "G": "#249766", "r": "#E5533D", "o": "#F29E4C",
+    "k": "#16203B",  # outline (LearnEAI navy)
+    "w": "#FFFFFF", "g": "#68DCAF", "G": "#227E65", "r": "#E5533D", "o": "#F29E4C",
     "y": "#F6C945", "b": "#4C7DF0", "B": "#A9C4FF", "p": "#8E6CEF", "P": "#F59BB5",
     "n": "#A0673C", "s": "#F2C29B", "e": "#B9B4AA", "E": "#E4E0D8",
 }
