@@ -655,10 +655,6 @@ st.html(f"""
 /* start page: a launch path */
 .st-key-map {{ position:relative; height:{MAP_H}px; width:{MAP_W}px !important; margin:0 auto; flex:none; gap:0; }}
 .mapart {{ position:relative; height:{MAP_H}px; }}
-.mapart .scale {{ position:absolute; top:-10px; bottom:-10px; left:{TRAIL_X - 330}px; right:-40px;
-  background-repeat:repeat; background-size:36px 36px; background-position:center top;
-  -webkit-mask-image:radial-gradient(ellipse 55% 52% at 50% 50%, #000 35%, transparent 100%);
-  mask-image:radial-gradient(ellipse 55% 52% at 50% 50%, #000 35%, transparent 100%); }}
 .mapart .trail {{ position:absolute; inset:0; background-repeat:no-repeat; background-size:{MAP_W}px {MAP_H}px; }}
 .hero {{ position:absolute; left:0; top:160px; width:520px; color:{NAVY}; }}
 .hero h1 {{ font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-weight:800; font-size:62px; line-height:1;
@@ -1374,105 +1370,133 @@ LETTERS = "".join(f'<span class="ch c{i}">{c}</span>' if c != " " else " " for i
 # letter he lands on, then jumps into his rocket and flies off into the background.
 # Letter centres and tops were measured from the rendered 62px heading.
 # --------------------------------------------------------------------------- #
-HOP_T = 16.0                    # seconds for one full loop
+HOP_T = 90.0                    # one full loop: the launch in the first ~15s, then he just hangs around
 BW = 48                         # astronaut sprite box (16x16 pixels of 3px); his feet are 6px above its bottom
-STAND = (417, 21)               # on the "s" of "first": centre x, top of the letter
-S_IDX = 15                      # that "s", squashed each time he lands
-STEPS_XY = [(467, 6), (485, -6), (503, -18), (521, -30)]   # stair treads: centre x, top
-PLAT = (530, 612, -42)          # launch platform: from x, to x, top
-RK_W, RK_H = 40, 66             # the rocket, bigger than him
-RK_X = 586                      # rocket centre on the platform
-FLY = "M0 0 C 0 -90 60 -170 260 -250"   # its flight path, from the pad up and away to the right
+# letters he can stand on, in "Launch your first": centre x -> (letter index, top of the letter)
+SPOT = {15: (0, 9), 81: (2, 22), 185: (5, 9), 264: (8, 21), 327: (10, 22), 357: (12, 9), 392: (14, 22),
+        417: (15, 21), 443: (16, 14)}
+STEPS_XY = [(470, 8), (490, -6), (510, -20), (530, -34)]          # 3D stair treads: front-left x, top
+STEP_W, DEP = 20, (9, -7)                                          # tread width, depth offset (towards top right)
+PAD = (550, -48)                                                   # launch pad: front-left corner of its top
+RK_W, RK_H = 38, 62             # the rocket, bigger than him
+RK_X, RK_Y = 582, -57           # where the rocket stands (its base), in the middle of the pad
+FLY = "M0 0 C 26 -48 110 -150 300 -250"   # flight path: leaning north-east on the pad
 
 
 def _hero_css() -> str:
+    import random
     pc = lambda t: f"{min(max(t, 0) / HOP_T * 100, 99.99):.3f}%"  # noqa: E731
     up, down = "cubic-bezier(.2,.7,.4,1)", "cubic-bezier(.6,0,.8,.4)"
-    k, lands = [], []
+    k, lands, waves, scopes = [], [], [], []
+    sp = lambda x: (x, SPOT[x][1])  # noqa: E731
 
     def at(t, x, y, sx=1, sy=1, op=1, ease=None):
         X, Y = x - BW / 2, y - BW + 6
         e = f"animation-timing-function:{ease};" if ease else ""
         k.append(f"{pc(t)}{{transform:translate({X:.0f}px,{Y:.0f}px) scale({sx},{sy});opacity:{op};{e}}}")
 
-    def hop(t, a, b, h=24, s=1.0, land_s=True):
-        """Crouch, take off, arc over, land with a squash. Takes about 0.8s."""
+    def hop(t, a, b, h=24, s=1.0):
+        """Crouch, take off, arc over, land with a squash. Takes 0.78s; returns the landing time."""
         (xa, ya), (xb, yb) = a, b
         at(t, xa, ya, s, s)
         at(t + .1, xa, ya, 1.12 * s, .84 * s)
         at(t + .18, xa, ya, .92 * s, 1.1 * s, ease=up)
         at(t + .4, (xa + xb) / 2, min(ya, yb) - h, s, s, ease=down)
-        at(t + .6, xb, yb, 1.16 * s if land_s else s, .82 * s if land_s else s)
+        at(t + .6, xb, yb, 1.16 * s, .82 * s)
         at(t + .78, xb, yb, s, s)
-        return t + .6
+        if b[0] in SPOT:
+            lands.append((b[0], t + .6))
+        return t + .78
 
-    x0, y0 = STAND
-    k.append(f"0%{{transform:translate({x0 - BW / 2:.0f}px,-240px) scale(1,1);opacity:0;animation-timing-function:{down}}}")
-    at(.05, x0, -180, ease=down)
-    at(.55, x0, y0, 1.18, .8)
-    at(.78, x0, y0)
-    lands.append(.55)
-    # jumping up and down on the spot
-    for t in (1.0, 2.0, 3.0):
-        lands.append(hop(t, STAND, STAND, h=26))
-    # look through the telescope (pose switch below), standing still
-    at(3.9, x0, y0)
-    at(5.6, x0, y0)
-    for t in (5.8, 6.8):
-        lands.append(hop(t, STAND, STAND, h=26))
-    # wave (pose switch below)
-    at(7.7, x0, y0)
-    at(9.0, x0, y0)
-    # up the stairs to the platform
-    pts = [STAND] + STEPS_XY + [(PLAT[0] + 18, PLAT[2])]
-    t = 9.2
+    def drop(t, x):
+        X = x - BW / 2
+        k.append(f"{pc(t)}{{transform:translate({X:.0f}px,-240px) scale(1,1);opacity:0;animation-timing-function:{down}}}")
+        at(t + .05, x, -180, ease=down)
+        at(t + .55, *sp(x), 1.18, .8)
+        at(t + .78, *sp(x))
+        lands.append((x, t + .55))
+        return t + .78
+
+    def hold(t, x, secs):
+        at(t, *sp(x))
+        at(t + secs, *sp(x))
+        return t + secs
+
+    # ---- 1. the launch, once, in the first ~15 seconds
+    t = drop(0, 417)
+    for a_, b_ in [(417, 357), (357, 443), (443, 392)]:
+        t = hop(t + .15, sp(a_), sp(b_), h=26)
+    scopes.append((t + .1, t + 1.5)); t = hold(t, 392, 1.6)
+    t = hop(t, sp(392), sp(417), h=26)
+    waves += [(t + .1, t + .4), (t + .6, t + .9), (t + 1.1, t + 1.35)]; t = hold(t, 417, 1.45)
+    pts = [sp(417)] + [(x + STEP_W / 2 + DEP[0] / 2, y + DEP[1] / 2) for x, y in STEPS_XY] + [(PAD[0] + 16, PAD[1] - 3)]
     for i in range(1, len(pts)):
-        land = hop(t, pts[i - 1], pts[i], h=14)
-        if i == 1:
-            lands.append(land)
-        t += .5
+        t = hop(t - .28, pts[i - 1], pts[i], h=14)
     px, py = pts[-1]
-    # shrink, then hop into the rocket's hatch
-    at(t + .3, px, py)
-    at(t + .65, px, py, .6, .6)
-    at(t + .75, px, py, .66, .5)
-    at(t + .82, px, py, .55, .66, ease=up)
-    at(t + 1.05, (px + RK_X) / 2, py - 48, .5, .5, ease=down)
-    at(t + 1.25, RK_X, py - RK_H * .55, .25, .25, op=0)
-    t_in = t + 1.25
-    at(HOP_T - .01, RK_X, py - RK_H * .55, .25, .25, op=0)
+    at(t + .2, px, py)
+    at(t + .55, px, py, .6, .6)
+    at(t + .65, px, py, .66, .5)
+    at(t + .72, px, py, .55, .66, ease=up)
+    hx, hy = RK_X + 13, RK_Y - 24          # the hatch, up the tilted rocket
+    at(t + .95, (px + hx) / 2, min(py, hy) - 34, .5, .5, ease=down)
+    at(t + 1.15, hx, hy + 12, .22, .22, op=0)
+    t_in = t + 1.15
+    t_go, t_gone = t_in + .7, t_in + 2.9
+    at(t_gone + 1.5, hx, hy + 12, .22, .22, op=0)
+
+    # ---- 2. back on the heading, just hanging around: hops, pauses, the odd wave or look through the telescope
+    rnd = random.Random(7)
+    xs = sorted(SPOT)
+    x = 264
+    t = drop(t_gone + 1.6, x)
+    while t < HOP_T - 4:
+        r = rnd.random()
+        if r < .45:
+            i = xs.index(x)
+            j = min(len(xs) - 1, max(0, i + rnd.choice([-2, -1, 1, 1, 2])))
+            t = hop(t + rnd.uniform(.1, .5), sp(x), sp(xs[j]), h=rnd.choice([18, 24, 30]))
+            x = xs[j]
+        elif r < .62:
+            t = hop(t + .1, sp(x), sp(x), h=rnd.choice([20, 28]))         # a jump on the spot
+        elif r < .72:
+            scopes.append((t + .1, t + 2.0)); t = hold(t, x, 2.1)
+        elif r < .8:
+            waves += [(t + .1, t + .4), (t + .6, t + .9)]; t = hold(t, x, 1.0)
+        else:
+            t = hold(t, x, rnd.uniform(1.2, 2.8))                           # idle
+    # off he goes, up and out, to come back for the next launch
+    at(t + .3, *sp(x))
+    at(t + .48, *sp(x), .92, 1.1, ease=up)
+    at(t + 1.2, x, -200, op=0)
     buddy = "@keyframes hb{" + "".join(k) + "}"
 
     def show(name, spans):
-        """Pose layers: visible only inside the given time spans."""
-        fr = [f"0%{{opacity:0}}"]
+        fr = ["0%{opacity:0}"]
         for a_, b_ in spans:
             fr.append(f"{pc(a_ - .01)}{{opacity:0}}{pc(a_)}{{opacity:1}}{pc(b_)}{{opacity:1}}{pc(b_ + .01)}{{opacity:0}}")
         fr.append("100%{opacity:0}")
         return f"@keyframes {name}{{" + "".join(fr) + "}"
-    wave_spans = [(7.75, 8.05), (8.25, 8.55), (8.75, 9.0)]   # three waves
-    scope_spans = [(4.0, 5.55)]
-    still = []
-    edges = sorted(wave_spans + scope_spans)
-    prev = 0
-    for a_, b_ in edges:
+    still, prev = [], 0
+    for a_, b_ in sorted(waves + scopes):
         still.append((prev, a_ - .01))
         prev = b_ + .01
     still.append((prev, HOP_T))
-    poses = show("p0", still) + show("p1", wave_spans) + show("p2", scope_spans)
+    poses = show("p0", still) + show("p1", waves) + show("p2", scopes)
 
-    letter = (f".hero .ch.c{S_IDX}{{animation:chs {HOP_T}s linear infinite}}@keyframes chs{{0%{{transform:none}}"
-              + "".join(f"{pc(t - .02)}{{transform:none}}{pc(t + .02)}{{transform:scale(1.08,.8)}}"
-                        f"{pc(t + .2)}{{transform:scale(.97,1.06)}}{pc(t + .34)}{{transform:none}}" for t in lands)
-              + "100%{transform:none}}")
+    letter = ""
+    for xi, (ci, _) in SPOT.items():
+        ts = [t_ for x_, t_ in lands if x_ == xi]
+        if not ts:
+            continue
+        letter += (f".hero .ch.c{ci}{{animation:ch{ci} {HOP_T}s linear infinite}}@keyframes ch{ci}{{0%{{transform:none}}"
+                   + "".join(f"{pc(t_ - .02)}{{transform:none}}{pc(t_ + .02)}{{transform:scale(1.08,.8)}}"
+                             f"{pc(t_ + .2)}{{transform:scale(.97,1.06)}}{pc(t_ + .34)}{{transform:none}}" for t_ in ts)
+                   + "100%{transform:none}}")
 
-    # rocket: waits on the pad, rumbles once he's in, flies off along FLY with a dashed trail, comes back
-    t_go, t_gone = t_in + .7, t_in + 2.9
-    prog = [(0, 0), (.35, .06), (.7, .2), (1.2, .46), (1.7, .74), (2.2, 1.0)]  # time after t_go -> share of path
-    rk = [f"0%{{offset-distance:0%;opacity:0;transform:translateY(20px) scale(.8)}}",
-          f"{pc(.5)}{{opacity:0;transform:translateY(20px) scale(.8)}}",
-          f"{pc(.9)}{{offset-distance:0%;opacity:1;transform:none;rotate:0deg}}",
-          f"{pc(t_in + .05)}{{rotate:0deg;transform:none}}",
+    # rocket: on the pad from the start, rumbles once he's in, flies off with a trail; back on the pad near the end
+    prog = [(0, 0), (.35, .06), (.7, .2), (1.2, .46), (1.7, .74), (2.2, 1.0)]
+    rk = ["0%{offset-distance:0%;opacity:1;transform:none;rotate:0deg}",
+          f"{pc(t_in + .05)}{{offset-distance:0%;rotate:0deg;transform:none}}",
           f"{pc(t_in + .15)}{{rotate:-3deg;transform:translateY(1px)}}",
           f"{pc(t_in + .3)}{{rotate:3deg;transform:none}}",
           f"{pc(t_in + .45)}{{rotate:-2deg;transform:translateY(1px)}}",
@@ -1480,18 +1504,21 @@ def _hero_css() -> str:
     for dt, share in prog:
         sc = 1 - .7 * share
         op = 1 if share < .75 else max(0, 1 - (share - .75) * 4)
-        rk.append(f"{pc(t_go + dt)}{{offset-distance:{share * 100:.0f}%;rotate:0deg;opacity:{op:.2f};"
-                  f"transform:scale({sc:.2f})}}")
-    rk.append(f"{pc(t_gone + .05)}{{offset-distance:100%;opacity:0}}")
-    rk.append("100%{offset-distance:100%;opacity:0}")
+        rk.append(f"{pc(t_go + dt)}{{offset-distance:{share * 100:.0f}%;rotate:0deg;opacity:{op:.2f};transform:scale({sc:.2f})}}")
+    back = HOP_T - 3.5
+    rk += [f"{pc(t_gone + .05)}{{offset-distance:100%;opacity:0}}",
+           f"{pc(back - .01)}{{offset-distance:100%;opacity:0}}",
+           f"{pc(back)}{{offset-distance:0%;opacity:0;transform:translateY(20px) scale(.8)}}",
+           f"{pc(back + 1)}{{offset-distance:0%;opacity:1;transform:none}}",
+           "100%{offset-distance:0%;opacity:1;transform:none}"]
     rocket = "@keyframes hr{" + "".join(rk) + "}"
+    stairs_anim = ("@keyframes st{0%{opacity:1}" + f"{pc(t_gone + .5)}{{opacity:1}}{pc(t_gone + 1.6)}{{opacity:0}}"
+                   f"{pc(back - 1)}{{opacity:0}}{pc(back + .5)}{{opacity:1}}100%{{opacity:1}}}}")
 
-    # trail: little mint dashes dropped along the same path as the rocket passes
     puffs = []
     n = 14
     for i in range(1, n + 1):
         share = i / (n + 1) * .9
-        # when does the rocket reach this share? interpolate prog
         for (ta, sa), (tb, sb) in zip(prog, prog[1:]):
             if sa <= share <= sb:
                 tp = t_go + ta + (share - sa) / (sb - sa) * (tb - ta)
@@ -1509,56 +1536,90 @@ def _hero_css() -> str:
             f".hero .hb .p0{{animation:p0 {HOP_T}s linear infinite}}"
             f".hero .hb .p1{{animation:p1 {HOP_T}s linear infinite}}"
             f".hero .hb .p2{{animation:p2 {HOP_T}s linear infinite}}"
-            f".hero .stairs{{position:absolute;left:{STEPS_XY[0][0] - 12}px;top:{PLAT[2] - 2}px;"
-            f"width:{PLAT[1] - STEPS_XY[0][0] + 14}px;height:{56 - PLAT[2] + 2}px;background:url(\"{stairs}\") no-repeat;"
-            f"background-size:100% 100%;z-index:4;pointer-events:none;image-rendering:pixelated}}"
-            f".hero .fly{{position:absolute;left:{RK_X}px;top:{PLAT[2]}px;width:0;height:0;z-index:3;"
-            f"pointer-events:none}}"
+            f".hero .stairs{{position:absolute;left:{SX0}px;top:{SY0}px;width:{SW}px;height:{SH}px;"
+            f"background:url(\"{stairs}\") no-repeat;background-size:100% 100%;z-index:4;pointer-events:none;"
+            f"animation:st {HOP_T}s linear infinite}}"
+            f".hero .fly{{position:absolute;left:{RK_X}px;top:{RK_Y}px;width:0;height:0;z-index:3;pointer-events:none}}"
             f".hero .hr{{position:absolute;left:0;top:0;width:{RK_W}px;height:{RK_H}px;"
             f"background-size:100% 100%;offset-path:path('{FLY}');offset-rotate:auto 90deg;offset-anchor:50% 85%;"
             f"animation:hr {HOP_T}s linear infinite}}"
             f".hero .tp{{position:absolute;left:0;top:0;width:8px;height:3px;border-radius:2px;background:{MINT};"
             f"offset-path:path('{FLY}');offset-rotate:auto;offset-anchor:50% 50%;opacity:0}}"
-            + buddy + poses + letter + rocket + "".join(puffs))
+            + buddy + poses + letter + rocket + stairs_anim + "".join(puffs) + STARS_CSS)
+
+
+SX0, SY0, SW, SH = 455, -80, 200, 140   # the stairs drawing's box, in heading coordinates
+BASE = 56                                # baseline of "first"
 
 
 def _stairs_uri() -> str:
-    """A small staircase from the end of "first" up to the launch platform, in outline like the site's icons."""
-    x0, base = STEPS_XY[0][0] - 12, 56
-    top0 = PLAT[2] - 2
-    pts = [(STEPS_XY[0][0] - 9, base)]
-    for cx, ty in STEPS_XY:
-        pts += [(cx - 9, ty), (cx + 9, ty)]
-    pts += [(PLAT[0], PLAT[2]), (PLAT[1], PLAT[2]), (PLAT[1], PLAT[2] + 8), (PLAT[0] + 14, PLAT[2] + 8),
-            (PLAT[0] + 14, base)]
-    poly = " ".join(f"{x - x0},{y - top0}" for x, y in pts)
-    w, h = PLAT[1] - STEPS_XY[0][0] + 14, base - PLAT[2] + 2
-    leg_x = PLAT[1] - 14 - x0
-    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' shape-rendering='crispEdges'>"
-           f"<polygon points='{poly}' fill='%23FFFFFF' stroke='%2316203B' stroke-width='2' stroke-linejoin='miter'/>"
-           f"<rect x='{leg_x}' y='{PLAT[2] + 8 - top0}' width='6' height='{base - PLAT[2] - 8}' fill='%23FFFFFF' "
-           f"stroke='%2316203B' stroke-width='2'/>"
-           f"<rect x='{PLAT[0] - x0 + 1}' y='{PLAT[2] - top0 + 1}' width='{PLAT[1] - PLAT[0] - 2}' height='3' fill='%2368DCAF'/>"
-           "</svg>")
+    """Subtle 3D steps rising towards the top right to a small launch pad, in soft greys."""
+    top, front, side = "%23EAE7E0", "%23DEDAD2", "%23D2CDC3"
+    line = "stroke='%2316203B' stroke-opacity='.22' stroke-width='1' stroke-linejoin='round'"
+    dx, dy = DEP
+    P = lambda pts: " ".join(f"{x - SX0:.1f},{y - SY0:.1f}" for x, y in pts)  # noqa: E731
+    shapes = []
+    for x, ty in STEPS_XY:
+        x2 = x + STEP_W
+        shapes.append(f"<polygon points='{P([(x2, ty), (x2 + dx, ty + dy), (x2 + dx, BASE + dy), (x2, BASE)])}' fill='{side}' {line}/>")
+        shapes.append(f"<polygon points='{P([(x, ty), (x2, ty), (x2 + dx, ty + dy), (x + dx, ty + dy)])}' fill='{top}' {line}/>")
+        shapes.append(f"<polygon points='{P([(x, ty), (x2, ty), (x2, BASE), (x, BASE)])}' fill='{front}' {line}/>")
+    # the pad: a slab tilted up towards the top right
+    px, py = PAD
+    pw = 58
+    a_, b_, c_, d_ = (px, py), (px + pw, py - 14), (px + pw + dx * 2, py - 14 + dy * 2), (px + dx * 2, py + dy * 2)
+    shapes.append(f"<polygon points='{P([b_, c_, (c_[0], c_[1] + 7), (b_[0], b_[1] + 7)])}' fill='{side}' {line}/>")
+    shapes.append(f"<polygon points='{P([a_, b_, c_, d_])}' fill='{top}' {line}/>")
+    shapes.append(f"<polygon points='{P([a_, b_, (b_[0], b_[1] + 7), (a_[0], a_[1] + 7)])}' fill='{front}' {line}/>")
+    shapes.append(f"<line x1='{a_[0] - SX0}' y1='{a_[1] - SY0}' x2='{b_[0] - SX0}' y2='{b_[1] - SY0}' "
+                  f"stroke='%2368DCAF' stroke-width='2'/>")
+    # a thin strut under the pad
+    shapes.append(f"<polygon points='{P([(px + 30, py - 4), (px + 35, py - 5), (px + 35, BASE), (px + 30, BASE)])}' fill='{front}' {line}/>")
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {SW} {SH}'>" + "".join(shapes) + "</svg>")
     return "data:image/svg+xml;utf8," + svg.replace("<", "%3C").replace(">", "%3E")
+
+
+STARS_CSS = (
+    f".mapart .stars{{position:absolute;top:-10px;bottom:-10px;left:{TRAIL_X - 330}px;right:-40px;pointer-events:none;"
+    "-webkit-mask-image:radial-gradient(ellipse 55% 52% at 50% 50%,#000 30%,transparent 100%);"
+    "mask-image:radial-gradient(ellipse 55% 52% at 50% 50%,#000 30%,transparent 100%)}"
+    ".mapart .stars i{position:absolute;inset:0;background-repeat:repeat;background-size:18px 18px}"
+    # a soft band of mint light sweeps across the lattice, like laurence.com
+    ".mapart .stars .glint{-webkit-mask-image:linear-gradient(120deg,transparent 35%,#000 50%,transparent 65%);"
+    "mask-image:linear-gradient(120deg,transparent 35%,#000 50%,transparent 65%);"
+    "-webkit-mask-size:300% 300%;mask-size:300% 300%;animation:glint 7s ease-in-out infinite}"
+    "@keyframes glint{0%{-webkit-mask-position:100% 100%;mask-position:100% 100%}"
+    "100%{-webkit-mask-position:0% 0%;mask-position:0% 0%}}"
+    ".mapart .twinkles b{position:absolute;color:#9AA0AE;font-size:13px;transform:translate(-50%,-50%);font-weight:400;"
+    "pointer-events:none;animation:twinkle 4s ease-in-out infinite;opacity:0}"
+    "@keyframes twinkle{0%,100%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(0)}"
+    "45%{opacity:.8;transform:translate(-50%,-50%) scale(1) rotate(45deg)}60%{opacity:0}}"
+)
 
 
 HERO_CSS = _hero_css()
 
 
-def scale_uri() -> str:
-    """One tile of angular, star-shaped grey scales: four-pointed stars whose tips touch, so they
-    read as a scaly skin and as a field of stars."""
-    r = 18
+def star_tile(color: str, op: float) -> str:
+    """One 18px tile of a staggered lattice of tiny four-point stars (like laurence.com's diamonds)."""
     shapes = []
-    for cx, cy in [(0, 0), (2 * r, 0), (r, r), (0, 2 * r), (2 * r, 2 * r)]:
-        for rr, op in [(r, .34), (r * .5, .14)]:
-            d = (f"M{cx} {cy - rr} Q{cx} {cy} {cx + rr} {cy} Q{cx} {cy} {cx} {cy + rr} "
-                 f"Q{cx} {cy} {cx - rr} {cy} Q{cx} {cy} {cx} {cy - rr}Z")
-            shapes.append(f"<path d='{d}' fill='none' stroke='%238C92A0' stroke-opacity='{op}' stroke-width='1.1' "
-                          f"stroke-linejoin='miter'/>")
-    svg = f"<svg xmlns='http://www.w3.org/2000/svg' width='{2 * r}' height='{2 * r}'>" + "".join(shapes) + "</svg>"
-    return "data:image/svg+xml;utf8," + svg.replace("<", "%3C").replace(">", "%3E")
+    for cx, cy, r in [(9, 9, 3.2), (0, 0, 2.2), (18, 0, 2.2), (0, 18, 2.2), (18, 18, 2.2)]:
+        q = r * .22
+        shapes.append(f"<path d='M{cx} {cy - r} L{cx + q} {cy - q} L{cx + r} {cy} L{cx + q} {cy + q} L{cx} {cy + r} "
+                      f"L{cx - q} {cy + q} L{cx - r} {cy} L{cx - q} {cy - q}Z' fill='{color}' fill-opacity='{op}'/>")
+    svg = "<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18'>" + "".join(shapes) + "</svg>"
+    return "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+
+
+TWINKLES = [(TRAIL_X - 250, 120, 0), (TRAIL_X - 120, 470, 1.3), (TRAIL_X + 270, 90, .6), (TRAIL_X + 230, 560, 2.1),
+            (TRAIL_X - 60, 640, 3.0), (TRAIL_X + 120, 330, 1.8), (TRAIL_X - 280, 380, 2.6), (TRAIL_X + 300, 300, .2)]
+
+
+def stars_html() -> str:
+    tw = "".join(f'<b style="left:{x}px;top:{y}px;animation-delay:{d}s">✦</b>' for x, y, d in TWINKLES)
+    return (f'<div class="stars"><i class="base" style="background-image:url(&quot;{star_tile("#8C92A0", .45)}&quot;)"></i>'
+            f'<i class="glint" style="background-image:url(&quot;{star_tile("#3FBF8F", 1)}&quot;)"></i></div>'
+            f'<div class="twinkles">{tw}</div>')
 
 
 def map_html() -> str:
@@ -1614,7 +1675,7 @@ def map_html() -> str:
     stars = "".join(f'<div class="star" style="left:{x}px;top:{y}px;font-size:{f}px">✦</div>'
                     for x, y, f in [(TRAIL_X - 92, 30, 12), (TRAIL_X + 84, 16, 16), (TRAIL_X + 150, 52, 10)])
     return (f'<div class="mapart">'
-            f'<div class="scale" style="background-image:url(&quot;{scale_uri()}&quot;)"></div>'
+            f'{stars_html()}'
             f'<div class="trail" style="background-image:url(&quot;{trail}&quot;)"></div>'
             f'{stars}<div class="goal" style="left:{TRAIL_X}px;top:{TOP_Y - 28}px">Your page, live</div>'
             f'<div class="hero">'
