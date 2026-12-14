@@ -477,3 +477,27 @@ SPRITES["stand"] = ["...kkkkkkkk...",
                     "...k.k..k.k...",
                     "..k..k..k..k..",
                     ".kk.kk..kk.kk."]
+
+
+def _lie_clear():
+    """Lying on his back, readable even as a silhouette: round helmet, slim body, one knee up, one leg out."""
+    c = {}
+    for y in range(9, 17):                            # round helmet
+        for x in range(1, 9):
+            if (y - 12.5) ** 2 + (x - 4.5) ** 2 <= 13:
+                c[(y, x)] = "w"
+    for y, x in ((11, 6), (11, 7), (12, 6), (12, 7), (13, 7)):
+        c[(y, x)] = "g"                               # visor, looking up
+    _rect(c, 14, 16, 9, 15, "w")                      # slim body
+    c[(15, 11)] = "g"
+    for k in range(4):                                # thigh up to the knee...
+        _rect(c, 13 - k, 14 - k, 15 + k, 16 + k, "w")
+    for k in range(4):                                # ...shin back down
+        _rect(c, 11 + k, 12 + k, 19 + k // 2, 20 + k // 2, "w")
+    _rect(c, 15, 16, 20, 22, "E")                     # boot
+    _rect(c, 16, 17, 15, 19, "w")                     # other leg, flat out
+    _rect(c, 17, 18, 19, 20, "E")
+    return _paint(c)
+
+
+SPRITES["lielong"] = _lie_clear()

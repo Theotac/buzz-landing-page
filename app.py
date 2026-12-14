@@ -621,8 +621,18 @@ st.html(f"""
 .chip.active {{ background:#FFFFFF; color:#1C1B19; font-weight:500; width:{CHIP_W + 6}px; height:50px; margin-top:-3px;
   border:1px solid #1C1B19;
   box-shadow: 0 2px 4px rgba(28,27,25,.06), 0 12px 28px rgba(28,27,25,.12); }}
-.rail .leg {{ position:absolute; right:{CHIP_W / 2 - 1:.0f}px; width:0; border-left:2px dashed #D3CEC4; }}
-.rail .leg.flown {{ border-left:2px solid {MINT}; }}
+.rail .leg {{ position:absolute; right:{CHIP_W / 2 - 1:.0f}px; width:2px;
+  background:repeating-linear-gradient(180deg,#D3CEC4 0 5px,transparent 5px 10px); background-size:2px 20px;
+  animation:legflow 2.8s linear infinite; }}
+@keyframes legflow {{ to {{ background-position:0 20px; }} }}
+.rail .leg.flown {{ background:linear-gradient(180deg,{MINT},{MINT}); overflow:hidden; animation:none; }}
+.rail .leg.flown::after {{ content:""; position:absolute; left:0; right:0; height:22px; top:-22px;
+  background:linear-gradient(180deg,transparent,rgba(255,255,255,.95),transparent); animation:legpulse 3.2s ease-in-out infinite; }}
+@keyframes legpulse {{ 0% {{ top:-22px; }} 60%,100% {{ top:100%; }} }}
+.rail .leg.new {{ transform-origin:top; animation:legdraw .7s cubic-bezier(.3,0,.2,1) backwards; }}
+@keyframes legdraw {{ from {{ transform:scaleY(0); }} to {{ transform:scaleY(1); }} }}
+.rail .wp.new {{ animation:wppop .5s cubic-bezier(.3,1.6,.5,1) backwards; }}
+@keyframes wppop {{ from {{ transform:scale(0) rotate(-90deg); opacity:0; }} to {{ transform:none; opacity:1; }} }}
 .rail .wp {{ position:absolute; right:{CHIP_W / 2 - 5:.0f}px; width:10px; height:10px; margin-top:-5px; border-radius:50%;
   background:#EFEDE8; border:2px solid #D3CEC4; box-sizing:border-box; font-size:0; }}
 .rail .wp.flown {{ background:none; border:none; font-size:13px; line-height:10px; color:{MINT_DARK}; text-align:center;
@@ -1351,8 +1361,13 @@ def rail_html(active: int) -> str:
     for i in range(n - 1):
         y_a, y_b = ys[i] + chip_h, ys[i + 1]
         flown = i < active                                     # every hop the rocket has already made
-        spine += (f'<i class="leg{" flown" if flown else ""}" style="top:{y_a:.0f}px;height:{y_b - y_a:.0f}px"></i>'
-                  f'<b class="wp{" flown" if flown else ""}" style="top:{(y_a + y_b) / 2:.0f}px">{"✦" if flown else ""}</b>')
+        # the leg just flown paints itself in after the rocket lands, and its waypoint star pops
+        new = flown and ss.rail_from is not None and ss.rail_from <= i < active
+        d_ = f"animation-delay:{1.4 + .35 * (i - (ss.rail_from or 0)):.2f}s;" if new else ""
+        spine += (f'<i class="leg{" flown" if flown else ""}{" new" if new else ""}" '
+                  f'style="top:{y_a:.0f}px;height:{y_b - y_a:.0f}px;{d_}"></i>'
+                  f'<b class="wp{" flown" if flown else ""}{" new" if new else ""}" style="top:{(y_a + y_b) / 2:.0f}px;'
+                  f'{d_.replace("1.4", "1.75") if new else ""}">{"✦" if flown else ""}</b>')
     chips = spine
     for i, s in enumerate(STEPS):
         cls = "active" if i == active else ("done" if is_done(i) else "")
@@ -1690,8 +1705,8 @@ def _hero_css() -> str:
     # on the moon he goes dark, a silhouette like the DreamWorks kid
     sil = ["0%{filter:none}"]
     for a_, b_ in sil_ev:
-        sil += [f"{pc(a_)}{{filter:none}}", f"{pc(a_ + .9)}{{filter:brightness(0) opacity(.88)}}",
-                f"{pc(b_ - .4)}{{filter:brightness(0) opacity(.88)}}", f"{pc(b_ + .2)}{{filter:none}}"]
+        sil += [f"{pc(a_)}{{filter:none}}", f"{pc(a_ + .9)}{{filter:brightness(.32) saturate(0)}}",
+                f"{pc(b_ - .4)}{{filter:brightness(.32) saturate(0)}}", f"{pc(b_ + .2)}{{filter:none}}"]
     sil.append("100%{filter:none}")
     poses += "@keyframes sil{" + "".join(sil) + "}"
 
@@ -1761,6 +1776,13 @@ def _hero_css() -> str:
     rope_k.append("100%{clip-path:inset(0 0 100% 0)}")
     trip_css = ("@keyframes lad{" + "".join(lad_k) + "}@keyframes rope{" + "".join(rope_k) + "}"
                 + spans("fish", fish_ev, on=.8, off=.4)
+                + spans("zzz", [(a_ + 1.0, b_ - .4) for a_, b_ in lies], on=.6, off=.5)
+                + f".hero .zzz{{animation:zzz {HOP_T}s linear infinite}}"
+                + ".hero .zzz b{position:absolute;left:0;top:0;font-weight:800;color:#16203B;opacity:0;"
+                  "animation:zfloat 3.6s ease-out infinite}"
+                + ".hero .zzz b:nth-child(2){animation-delay:1.2s}.hero .zzz b:nth-child(3){animation-delay:2.4s}"
+                + "@keyframes zfloat{0%{opacity:0;transform:translate(0,0) scale(.6) rotate(-8deg)}"
+                  "15%{opacity:.9}70%{opacity:.75}100%{opacity:0;transform:translate(26px,-46px) scale(1.25) rotate(10deg)}}"
                 + f".hero .lad{{animation:lad {HOP_T}s linear infinite}}.hero .rope{{animation:rope {HOP_T}s linear infinite}}"
                 + f".hero .fish{{animation:fish {HOP_T}s linear infinite}}"
                 + ".hero .fish .bob{animation:bob 2.4s ease-in-out infinite}"
@@ -1940,6 +1962,16 @@ def _blocks():
 BLOCKS = None
 
 
+def zzz_html() -> str:
+    """Little z's drifting up off his helmet while he naps on the moon."""
+    sx, sy = SEAT
+    px_ = 3 * .56
+    hx_, hy_ = sx + 3 * px_ - 8 * px_, sy + 7 * px_ - 14 * px_      # his helmet, lying down
+    return (f'<i class="zzz" style="position:absolute;left:{hx_:.0f}px;top:{hy_:.0f}px;z-index:7;pointer-events:none;'
+            f'opacity:0;width:1px;height:1px"><b style="font-size:11px">z</b><b style="font-size:14px">z</b>'
+            f'<b style="font-size:18px">Z</b></i>')
+
+
 def fish_html() -> str:
     """His fishing rod, DreamWorks-style: up and over the back of the moon, the line hanging down outside it."""
     import math
@@ -1984,7 +2016,7 @@ def ladder_html() -> str:
             f'<img src="{u(string)}" alt="" style="display:block;width:12px;height:{sl}px;margin-left:{LAD_X - MOON_L - 6}px">'
             f'<img src="{sprite_uri("moon")}" alt="" style="display:block;width:{MOON_S}px;height:{MOON_S}px;'
             f'margin-top:-4px;image-rendering:pixelated"></div>'
-            + fish_html())
+            + fish_html() + zzz_html())
 
 
 def stairs_html() -> str:
