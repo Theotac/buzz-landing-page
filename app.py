@@ -39,6 +39,7 @@ STEPS = [
 NAVY, MINT, MINT_DARK = "#16203B", "#68DCAF", "#227E65"
 MAP_W, MAP_H = 1200, 716
 TRAIL_X = 880                    # the trail runs straight up here
+STAR_L, STAR_R = 380, MAP_W + 120          # the star field runs from under "rst" to past the right edge
 PAD_Y, TOP_Y = 700, 62           # launch pad at the bottom, end of the trail at the top
 STOP_W = 212
 NODE_Y = [652 - i * 91 for i in range(7)]  # one node per stop, bottom to top
@@ -1429,6 +1430,8 @@ def _hero_css() -> str:
     scopes.append((t + .1, t + 1.5)); t = hold(t, 392, 1.6)
     t = hop(t, sp(392), sp(417), h=26)
     waves += [(t + .1, t + .4), (t + .6, t + .9), (t + 1.1, t + 1.35)]; t = hold(t, 417, 1.45)
+    t_build = t                            # now the stairs build themselves, block by block
+    t = hold(t, 417, 1.9)
     pts = [sp(417)] + [(x + STEP_W / 2 + DEP[0] / 2, y + DEP[1] / 2) for x, y in STEPS_XY] + [(PAD[0] + 14, PAD[2] - 3)]
     for i in range(1, len(pts)):
         t = hop(t - .28, pts[i - 1], pts[i], h=14)
@@ -1517,17 +1520,24 @@ def _hero_css() -> str:
         op = 1 if u < .7 else max(0, 1 - (u - .7) * 3.4)
         rk.append(f"{pc(t_go + dt)}{{{T(x_, y_, a_, sc)};opacity:{op:.2f}}}")
     t_gone = t_go + prog[-1][0]
-    back = HOP_T - 3.5
-    rk += [f"{pc(t_gone + .05)}{{{T(*bez(1), .35)};opacity:0}}",
-           f"{pc(back - .01)}{{{T(*bez(1), .35)};opacity:0}}",
-           f"{pc(back)}{{{T(0, 14, 0, .85)};opacity:0}}",
-           f"{pc(back + 1)}{{{T(0, 0, 0)};opacity:1}}",
-           f"100%{{{T(0, 0, 0)};opacity:1}}"]
+    t_rk = t_build + 1.05                  # the rocket drops onto the finished pad
+    rk[0] = f"0%{{{T(0, -90, 0, .9)};opacity:0}}"
+    rk.insert(1, f"{pc(t_rk - .01)}{{{T(0, -90, 0, .9)};opacity:0;animation-timing-function:cubic-bezier(.6,0,.8,.4)}}")
+    rk.insert(2, f"{pc(t_rk + .35)}{{{T(0, 0, 0, 1)};opacity:1}}")
+    rk.insert(3, f"{pc(t_rk + .45)}{{{T(0, 2, 0, 1)}}}")
+    rk.insert(4, f"{pc(t_rk + .55)}{{{T(0, 0, 0, 1)}}}")
+    rk += [f"{pc(t_gone + .05)}{{{T(*bez(1), .35)};opacity:0}}", f"100%{{{T(*bez(1), .35)};opacity:0}}"]
     rocket = ("@keyframes hr{" + "".join(rk) + "}"
               + "@keyframes fire{0%{opacity:0}" + f"{pc(t_in + .1)}{{opacity:0}}{pc(t_in + .15)}{{opacity:1}}"
               f"{pc(t_gone)}{{opacity:1}}{pc(t_gone + .05)}{{opacity:0}}100%{{opacity:0}}}}")
-    stairs_anim = ("@keyframes st{0%{opacity:1}" + f"{pc(t_gone + .5)}{{opacity:1}}{pc(t_gone + 1.6)}{{opacity:0}}"
-                   f"{pc(back - 1)}{{opacity:0}}{pc(back + .5)}{{opacity:1}}100%{{opacity:1}}}}")
+    stairs_anim = ""
+    for i in range(len(BLOCKS)):
+        tb = t_build + .12 * i
+        stairs_anim += (f".hero .blk{i}{{animation:blk{i} {HOP_T}s linear infinite}}"
+                        f"@keyframes blk{i}{{0%,{pc(tb)}{{opacity:0;transform:translateY(14px) scaleY(.6)}}"
+                        f"{pc(tb + .18)}{{opacity:1;transform:translateY(-3px) scaleY(1.06)}}"
+                        f"{pc(tb + .3)}{{opacity:1;transform:none}}{pc(t_gone + .6 + .1 * i)}{{opacity:1;transform:none}}"
+                        f"{pc(t_gone + 1.3 + .1 * i)}{{opacity:0;transform:translateY(10px)}}100%{{opacity:0}}}}")
 
     # trail: little mint dashes left along the curve as the rocket passes, fading behind it
     puffs = []
@@ -1544,7 +1554,6 @@ def _hero_css() -> str:
                      f"@keyframes tp{i}{{0%,{pc(tp + .05)}{{opacity:0}}{pc(tp + .1)}{{opacity:.9}}"
                      f"{pc(tp + 1.4)}{{opacity:0}}100%{{opacity:0}}}}")
 
-    stairs = _stairs_uri()
     return (".hero h1{position:relative}"
             ".hero .ch{display:inline-block;transform-origin:50% 88%}"
             f".hero .hb{{position:absolute;left:0;top:0;width:{BW}px;height:{BW}px;z-index:5;pointer-events:none;"
@@ -1553,9 +1562,8 @@ def _hero_css() -> str:
             f".hero .hb .p0{{animation:p0 {HOP_T}s linear infinite}}"
             f".hero .hb .p1{{animation:p1 {HOP_T}s linear infinite}}"
             f".hero .hb .p2{{animation:p2 {HOP_T}s linear infinite}}"
-            f".hero .stairs{{position:absolute;left:{SX0}px;top:{SY0}px;width:{SW}px;height:{SH}px;"
-            f"background:url(\"{stairs}\") no-repeat;background-size:100% 100%;z-index:4;pointer-events:none;"
-            f"animation:st {HOP_T}s linear infinite}}"
+            ".hero .blk{position:absolute;background-size:100% 100%;image-rendering:pixelated;z-index:4;"
+            "pointer-events:none;transform-origin:50% 100%;opacity:0}"
             f".hero .hr{{position:absolute;left:{RK_X - RK_S / 2:.0f}px;top:{RK_Y - RK_S + 15}px;width:{RK_S}px;height:{RK_S}px;"
             f"transform-origin:{RK_S / 2:.0f}px {RK_S - 15}px;z-index:3;pointer-events:none;animation:hr {HOP_T}s linear infinite}}"
             f".hero .hr img{{position:absolute;inset:0;width:{RK_S}px;height:{RK_S}px;image-rendering:pixelated}}"
@@ -1590,12 +1598,68 @@ def _stairs_uri() -> str:
     return "data:image/svg+xml;utf8," + svg.replace("<", "%3C").replace(">", "%3E")
 
 
+PX = 3   # one pixel of the pixel art, in CSS px
+
+
+def _block_uri(w: int, h: int, mint_top: bool = False) -> str:
+    """A pixel-art 3D block: w x h pixels of front face, plus 2 pixels of depth towards the top right."""
+    W, H = w + 2, h + 2
+    g = [[None] * W for _ in range(H)]
+    for y in range(2, H):                     # front
+        for x in range(w):
+            g[y][x] = "#E4E0D8"
+    for x in range(2, w + 2):                 # top, stepped back one pixel per row
+        g[0][x] = "#F2F0EB"
+    for x in range(1, w + 1):
+        g[1][x] = "#F2F0EB"
+    for y in range(1, H - 1):                 # right side
+        g[y][w] = "#D2CDC3"
+    for y in range(0, H - 2):
+        g[y][w + 1] = "#D2CDC3"
+    if mint_top:
+        for x in range(w):
+            g[2][x] = "#68DCAF"
+    out = [[c for c in row] for row in g]     # darker outline wherever a filled pixel touches empty space
+    for y in range(H):
+        for x in range(W):
+            if g[y][x] and any(not (0 <= y + dy < H and 0 <= x + dx < W) or g[y + dy][x + dx] is None
+                               for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                out[y][x] = "#A39D93" if out[y][x] != "#68DCAF" else "#3FBF8F"
+    rects = "".join(f"<rect x='{x}' y='{y}' width='1' height='1' fill='{c}'/>"
+                    for y, row in enumerate(out) for x, c in enumerate(row) if c)
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {W} {H}' shape-rendering='crispEdges'>{rects}</svg>")
+    return "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+
+
+def _blocks():
+    """(left, top, width, height, uri) of each stair block and the pad, in heading coordinates."""
+    out = []
+    for x, ty in STEPS_XY:
+        w, h = STEP_W // PX, round((BASE - ty) / PX)
+        out.append((x, BASE - h * PX - 2 * PX, (w + 2) * PX, (h + 2) * PX, _block_uri(w, h)))
+    x, x2, ty = PAD
+    w, h = (x2 - x) // PX, round((BASE - ty) / PX)
+    out.append((x, BASE - h * PX - 2 * PX, (w + 2) * PX, (h + 2) * PX, _block_uri(w, h, mint_top=True)))
+    return out
+
+
+BLOCKS = None
+
+
+def stairs_html() -> str:
+    return "".join(f'<i class="blk blk{i}" style="left:{l}px;top:{t}px;width:{w}px;height:{h}px;'
+                   f'background-image:url(&quot;{u}&quot;)"></i>' for i, (l, t, w, h, u) in enumerate(BLOCKS))
+
+
 STARS_CSS = (
+    ".st-key-banner,.st-key-top{position:relative;z-index:6}"
     "@media (max-width:1320px){.st-key-map{zoom:.9}}@media (max-width:1190px){.st-key-map{zoom:.8}}"
     "@media (max-width:1060px){.st-key-map{zoom:.7}}"
-    f".mapart .stars{{position:absolute;top:-10px;bottom:-10px;left:{TRAIL_X - 330}px;right:-40px;pointer-events:none;"
-    "-webkit-mask-image:radial-gradient(ellipse 55% 52% at 50% 50%,#000 30%,transparent 100%);"
-    "mask-image:radial-gradient(ellipse 55% 52% at 50% 50%,#000 30%,transparent 100%)}"
+    f".mapart .stars,.mapart .twinkles{{position:absolute;top:-10px;bottom:-10px;left:{STAR_L}px;"
+    f"width:{STAR_R - STAR_L}px;pointer-events:none;"
+    "-webkit-mask-image:radial-gradient(ellipse 58% 54% at 55% 50%,#000 35%,transparent 100%);"
+    "mask-image:radial-gradient(ellipse 58% 54% at 55% 50%,#000 35%,transparent 100%)}"
+    f".mapart .twinkles{{left:0;width:{STAR_R}px;-webkit-mask-image:none;mask-image:none}}"
     ".mapart .stars i{position:absolute;inset:0;background-repeat:repeat;background-size:18px 18px}"
     # turquoise light: a slow breathing tint over the whole lattice, plus a bright band (with a soft glow)
     # sweeping across it, like laurence.com's diamonds
@@ -1610,11 +1674,23 @@ STARS_CSS = (
     "100%{-webkit-mask-position:0% 0%;mask-position:0% 0%}}"
     ".mapart .twinkles b{position:absolute;color:#2FD9A8;text-shadow:0 0 8px rgba(47,217,168,.8);font-size:13px;transform:translate(-50%,-50%);font-weight:400;"
     "pointer-events:none;animation:twinkle 4s ease-in-out infinite;opacity:0}"
-    "@keyframes twinkle{0%,100%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(0)}"
-    "45%{opacity:.8;transform:translate(-50%,-50%) scale(1) rotate(45deg)}60%{opacity:0}}"
+    "@keyframes twinkle{0%,100%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(0)}"
+    "35%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(45deg)}"
+    "50%{opacity:.5;transform:translate(-50%,-50%) scale(.8) rotate(70deg)}70%{opacity:0}}"
+    # a big bright star that flares up once in a while: a quick burst of light, then gone again
+    ".mapart .twinkles b.flare,.cardstars .twinkles b.flare{width:34px;height:34px;font-size:0;color:transparent;"
+    "text-shadow:none;background:url(\"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 20 20'%3E"
+    "%3Cpath d='M0 -10 Q0 0 10 0 Q0 0 0 10 Q0 0 -10 0 Q0 0 0 -10Z' fill='%23B8FFE8'/%3E%3C/svg%3E\") no-repeat center/100% 100%;"
+    "filter:drop-shadow(0 0 4px #2FD9A8) drop-shadow(0 0 12px rgba(47,217,168,.9)) drop-shadow(0 0 26px rgba(47,217,168,.6));"
+    "animation-name:flare}"
+    "@keyframes flare{0%,100%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(0)}"
+    "4%{opacity:1;transform:translate(-50%,-50%) scale(1.4) rotate(30deg)}"
+    "9%{opacity:.9;transform:translate(-50%,-50%) scale(1) rotate(60deg)}"
+    "16%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(110deg)}}"
 )
 
 
+BLOCKS = _blocks()
 HERO_CSS = _hero_css()
 
 
@@ -1629,12 +1705,32 @@ def star_tile(color: str, op: float) -> str:
     return "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
 
 
-TWINKLES = [(TRAIL_X - 250, 120, 0), (TRAIL_X - 120, 470, 1.3), (TRAIL_X + 270, 90, .6), (TRAIL_X + 230, 560, 2.1),
-            (TRAIL_X - 60, 640, 3.0), (TRAIL_X + 120, 330, 1.8), (TRAIL_X - 280, 380, 2.6), (TRAIL_X + 300, 300, .2)]
+
+
+def _twinkles():
+    """Bigger stars scattered over the field, each with its own size, speed and start."""
+    import random
+    rnd = random.Random(11)
+    out = []
+    while len(out) < 42:
+        x, y = rnd.uniform(STAR_L + 20, STAR_R - 60), rnd.uniform(20, MAP_H - 20)
+        if all(abs(x - a) + abs(y - b) > 70 for a, b, *_ in out):
+            out.append((x, y, rnd.uniform(0, 5), rnd.uniform(2.6, 5.2), rnd.choice([9, 11, 13, 16])))
+    return out
+
+
+TWINKLES = _twinkles()
 
 
 def stars_html() -> str:
-    tw = "".join(f'<b style="left:{x}px;top:{y}px;animation-delay:{d}s">✦</b>' for x, y, d in TWINKLES)
+    tw = "".join(f'<b style="left:{x:.0f}px;top:{y:.0f}px;font-size:{f}px;animation-delay:{d:.1f}s;'
+                 f'animation-duration:{dur:.1f}s">✦</b>' for x, y, d, dur, f in TWINKLES)
+    import random
+    rf = random.Random(23)
+    flares = "".join(f'<b class="flare" style="left:{rf.uniform(STAR_L + 80, STAR_R - 120):.0f}px;'
+                     f'top:{rf.uniform(40, MAP_H - 40):.0f}px;animation-delay:{d:.1f}s;'
+                     f'animation-duration:{rf.uniform(9, 13):.1f}s">✦</b>' for d in (1, 4, 6.5, 9, 11.5, 14))
+    tw += flares
     return (f'<div class="stars"><i class="base" style="background-image:url(&quot;{star_tile("#8C92A0", .45)}&quot;)"></i>'
             f'<i class="tint" style="background-image:url(&quot;{star_tile("#3FCFA4", .55)}&quot;)"></i>'
             f'<i class="glow" style="background-image:url(&quot;{star_tile("#2FD9A8", 1)}&quot;)"></i>'
@@ -1699,7 +1795,7 @@ def map_html() -> str:
             f'<div class="trail" style="background-image:url(&quot;{trail}&quot;)"></div>'
             f'{stars}<div class="goal" style="left:{TRAIL_X}px;top:{TOP_Y - 28}px">Your page, live</div>'
             f'<div class="hero">'
-            f'<h1><div class="stairs"></div>'
+            f'<h1>{stairs_html()}'
             f'<div class="hb"><img class="p0" src="{sprite_uri("guy16")}" alt=""><img class="p1" src="{sprite_uri("wave16")}" alt="">'
             f'<img class="p2" src="{sprite_uri("scope16")}" alt=""></div>'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
@@ -1731,7 +1827,8 @@ def banner_go() -> None:
     ss.reached = max(ss.reached, nxt)
 
 
-_left = len(STEPS) - sum(is_done(i) for i in range(len(STEPS)))
+# Missions still ahead of you: from the one you're on to the end, not counting any already done.
+_left = sum(not is_done(i) for i in range(ss.step, len(STEPS)))
 _under = svg_uri("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'>"
                  f"<path d='M2 5 C60 2 140 2 198 4' fill='none' stroke='{MINT}' stroke-width='3' stroke-linecap='round'/></svg>")
 with st.container(horizontal=True, vertical_alignment="center", key="banner"):
@@ -1838,6 +1935,44 @@ st.html(f"""<style>
                        to {{ opacity:1; transform:none; filter:none; }} }}
 </style>""")
 
+# The star field behind the exercise card too: a turquoise halo of stars around it.
+def card_stars_html() -> str:
+    import random
+    rnd = random.Random(5)
+    tw = "".join(f'<b style="left:{rnd.uniform(3, 97):.1f}%;top:{rnd.uniform(5, 95):.1f}%;font-size:{rnd.choice([9, 11, 13, 16])}px;'
+                 f'animation-delay:{rnd.uniform(0, 5):.1f}s;animation-duration:{rnd.uniform(2.6, 5.2):.1f}s">✦</b>'
+                 for _ in range(30))
+    tw += "".join(f'<b class="flare" style="left:{rnd.uniform(6, 94):.0f}%;top:{rnd.uniform(10, 92):.0f}%;'
+                  f'animation-delay:{d}s;animation-duration:{rnd.uniform(9, 13):.1f}s">✦</b>' for d in (2, 5.5, 8, 11))
+    return (f'<div class="cardstars"><div class="stars">'
+            f'<i class="base" style="background-image:url(&quot;{star_tile("#8C92A0", .45)}&quot;)"></i>'
+            f'<i class="tint" style="background-image:url(&quot;{star_tile("#3FCFA4", .55)}&quot;)"></i>'
+            f'<i class="glow" style="background-image:url(&quot;{star_tile("#2FD9A8", 1)}&quot;)"></i>'
+            f'<i class="glint" style="background-image:url(&quot;{star_tile("#1FC995", 1)}&quot;)"></i></div>'
+            f'<div class="twinkles">{tw}</div></div>')
+
+
+st.html(card_stars_html())
+st.html("""<style>
+.cardstars { position:fixed; inset:0; z-index:0; pointer-events:none; }
+.cardstars .stars, .cardstars .twinkles { position:absolute; inset:0; }
+/* a halo: clear right behind the card, stars around it, fading out towards the screen edges */
+.cardstars .stars, .cardstars .twinkles {
+  -webkit-mask-image: radial-gradient(ellipse 62% 64% at 47% 56%, transparent 34%, #000 52%, #000 66%, transparent 92%);
+  mask-image: radial-gradient(ellipse 62% 64% at 47% 56%, transparent 34%, #000 52%, #000 66%, transparent 92%); }
+.cardstars .stars i { position:absolute; inset:0; background-repeat:repeat; background-size:18px 18px; }
+.cardstars .stars .tint { animation: breathe 6s ease-in-out infinite; }
+.cardstars .stars .glint, .cardstars .stars .glow {
+  -webkit-mask-image: linear-gradient(120deg, transparent 30%, #000 50%, transparent 70%);
+  mask-image: linear-gradient(120deg, transparent 30%, #000 50%, transparent 70%);
+  -webkit-mask-size:300% 300%; mask-size:300% 300%; animation: glint 7s ease-in-out infinite; }
+.cardstars .stars .glow { filter: blur(3px) saturate(1.4); opacity:.9; }
+.cardstars .twinkles b { position:absolute; color:#2FD9A8; text-shadow:0 0 8px rgba(47,217,168,.8); opacity:0;
+  transform:translate(-50%,-50%); animation: twinkle 4s ease-in-out infinite; }
+.st-key-card, .st-key-rail, .st-key-nav, [class*="st-key-chip"] { position:relative; z-index:2; }
+.st-key-banner, .st-key-top { position:relative; z-index:3; }
+</style>""")
+
 _, left, right = st.columns([1.3, 4.4, 1.3], gap="medium")
 step = STEPS[ss.step]
 
@@ -1868,7 +2003,6 @@ with left:
                           disabled=not chat_done(ss.step))
             else:
                 st.button("Start over", on_click=lambda: ss.update(step=0), key="restart")
-            st.button("Fill with an example", on_click=fill_example, key="example")
 
 with right:
     with st.container(key="rail"):
