@@ -37,8 +37,8 @@ STEPS = [
 
 # Start page: a launch path. The rocket climbs a dashed trail from Spark (bottom) to Launch (top).
 NAVY, MINT, MINT_DARK = "#16203B", "#68DCAF", "#227E65"
-MAP_W, MAP_H = 1120, 716
-TRAIL_X = 800                    # the trail runs straight up here
+MAP_W, MAP_H = 1200, 716
+TRAIL_X = 880                    # the trail runs straight up here
 PAD_Y, TOP_Y = 700, 62           # launch pad at the bottom, end of the trail at the top
 STOP_W = 212
 NODE_Y = [652 - i * 91 for i in range(7)]  # one node per stop, bottom to top
@@ -655,6 +655,9 @@ st.html(f"""
 /* start page: a launch path */
 .st-key-map {{ position:relative; height:{MAP_H}px; width:{MAP_W}px !important; margin:0 auto; flex:none; gap:0; }}
 .mapart {{ position:relative; height:{MAP_H}px; }}
+.mapart .scale {{ position:absolute; inset:0; background-repeat:no-repeat; background-size:{MAP_W}px {MAP_H}px;
+  -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 14%, #000 88%, transparent 100%);
+  mask-image:linear-gradient(to bottom, transparent 0, #000 14%, #000 88%, transparent 100%); }}
 .mapart .trail {{ position:absolute; inset:0; background-repeat:no-repeat; background-size:{MAP_W}px {MAP_H}px; }}
 .hero {{ position:absolute; left:0; top:160px; width:520px; color:{NAVY}; }}
 .hero h1 {{ font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-weight:800; font-size:62px; line-height:1;
@@ -1447,6 +1450,29 @@ def _hero_css() -> str:
 HERO_CSS = _hero_css()
 
 
+def scale_uri() -> str:
+    """A faint grey altitude ruler behind the trail: ticks on both sides, a longer tick and a
+    hairline across at every stop."""
+    L, R = TRAIL_X - 290, TRAIL_X + 290
+    step = (NODE_Y[0] - NODE_Y[1]) / 7
+    parts = [f"<line x1='{L}' y1='{TOP_Y - 20}' x2='{L}' y2='{PAD_Y + 6}' stroke='%239AA0AE' stroke-opacity='.35' stroke-width='1'/>",
+             f"<line x1='{R}' y1='{TOP_Y - 20}' x2='{R}' y2='{PAD_Y + 6}' stroke='%239AA0AE' stroke-opacity='.35' stroke-width='1'/>"]
+    y, n = NODE_Y[0], 0
+    while y >= TOP_Y - 20:
+        major = n % 7 == 0
+        ln = 18 if major else 8
+        op = .55 if major else .35
+        parts.append(f"<line x1='{L}' y1='{y:.1f}' x2='{L + ln}' y2='{y:.1f}' stroke='%239AA0AE' stroke-opacity='{op}'/>")
+        parts.append(f"<line x1='{R - ln}' y1='{y:.1f}' x2='{R}' y2='{y:.1f}' stroke='%239AA0AE' stroke-opacity='{op}'/>")
+        if major:
+            parts.append(f"<line x1='{L + 24}' y1='{y:.1f}' x2='{R - 24}' y2='{y:.1f}' stroke='%239AA0AE' "
+                         f"stroke-opacity='.16' stroke-dasharray='2 5'/>")
+        y -= step
+        n += 1
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {MAP_W} {MAP_H}'>" + "".join(parts) + "</svg>")
+    return "data:image/svg+xml;utf8," + svg.replace("<", "%3C").replace(">", "%3E")
+
+
 def map_html() -> str:
     """The start page: hero on the left, the launch path on the right."""
     here_y = NODE_Y[ss.step]
@@ -1500,6 +1526,7 @@ def map_html() -> str:
     stars = "".join(f'<div class="star" style="left:{x}px;top:{y}px;font-size:{f}px">✦</div>'
                     for x, y, f in [(TRAIL_X - 92, 30, 12), (TRAIL_X + 84, 16, 16), (TRAIL_X + 150, 52, 10)])
     return (f'<div class="mapart">'
+            f'<div class="scale" style="background-image:url(&quot;{scale_uri()}&quot;)"></div>'
             f'<div class="trail" style="background-image:url(&quot;{trail}&quot;)"></div>'
             f'{stars}<div class="goal" style="left:{TRAIL_X}px;top:{TOP_Y - 28}px">Your page, live</div>'
             f'<div class="hero">'
