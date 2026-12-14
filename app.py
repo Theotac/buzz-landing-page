@@ -2237,8 +2237,7 @@ def map_html() -> str:
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
             + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 31)) +
             f'{LETTERS}<span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'
-            f'<p>Seven short missions, from something that annoys you to a page you can show people. '
-            f'Click a stop to begin.</p>'
+            f'<p>Build your own landing page in 7 missions, with Buzz as your guide.</p>'
             f'<div class="meta"><b>{done}</b> of {len(STEPS)} missions done'
             f'<div class="meter"><i style="width:{pct}%"></i></div></div></div>'
             f'{stops}'
