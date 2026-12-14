@@ -1723,7 +1723,7 @@ def left_mission(i: int) -> None:
                 with col:
                     tile("pick", n, inner, st_["pick"] == n, m_pick, cls="wt")
         return
-    win = window(live_url() if ss.page.get("live") else "yourpage.com", student_site(), .42, None,
+    win = window(live_url() if ss.page.get("live") else "yourpage.com", student_site(w=857), .42, None,
                  STYLES[ss.style or "Clean"]["bg"])
     if i == 6 and ss.page.get("live"):
         st.html(f'<div class="sofar">Live</div><div class="tile wt still draft">{win}</div>'
