@@ -1956,10 +1956,10 @@ STEP_W, DEP = 18, (8, -6)                                          # tread width
 PAD = (534, 600, -48)                                              # launch pad block: from x, to x, top
 RK_S = 60                       # pixel rocket sprite box (20x20 pixels of 3px); body is 45px tall
 IMP = (700, -46)                 # where the shooting star hits, in heading coordinates (out in the star field)
-FLY_T = 7.0                      # the rocket's lazy loop, from lift-off to a hover
+FLY_T = 8.5                      # the rocket's lazy loop, from lift-off to a hover
 PULL_T = 2.2                     # being pulled up the tractor beam
 ABDUCT_T = FLY_T + 2.6 + 1.1 + PULL_T + 3.2   # lift-off until the warship has gone again
-HOV_X, HOV_Y = -170, 30          # where it hovers, relative to the pad
+HOV_X, HOV_Y = 633, 37           # where it hovers, relative to the pad: the corner right of the Launch card
 PULL_DY = 72                     # how far the beam lifts it, up into the hull
 RK_X, RK_Y = 582, -67           # where the rocket stands (its base), up on its launch stand above the pad
 STAND_Y = -51                   # the pad's top surface
@@ -2306,10 +2306,11 @@ def _hero_css() -> str:
     # The rocket takes a lazy loop over the heading, slows down and hovers. Then a wedge warship slides down
     # from the top right, catches it in a tractor beam, pulls it up inside and leaves the way it came.
     segs = [[(0, 0), (0, -20), (0, -40), (0, -55)],               # lift-off
-            [(0, -55), (0, -72), (-60, -72), (-120, -62)],         # a turn to the left, over the heading
-            [(-120, -62), (-190, -50), (-260, -18), (-300, -28)],  # a dip...
-            [(-300, -28), (-350, -42), (-335, -70), (-270, -68)],  # ...a loop back round...
-            [(-270, -68), (-210, -64), (-200, 22), (HOV_X, HOV_Y)]]  # ...and a slow glide down to a hover
+            [(0, -55), (0, -80), (-70, -80), (-120, -62)],         # a turn to the left, over the stairs
+            [(-120, -62), (-170, -50), (-150, -28), (-60, -40)],   # curling back round...
+            [(-60, -40), (100, -58), (300, -80), (480, -70)],      # ...a long sweep over the roadmap...
+            [(480, -70), (620, -62), (700, -40), (690, 0)],        # ...out past the Launch card...
+            [(690, 0), (684, 28), (660, 38), (HOV_X, HOV_Y)]]      # ...and a slow settle into a hover
     def bez(u):
         u = min(max(u, 0), 1)
         i_ = min(int(u * len(segs)), len(segs) - 1)
@@ -2351,12 +2352,18 @@ def _hero_css() -> str:
     t_gone = t_go + ABDUCT_T
     rk += [f"{pc(t_pull + PULL_T + .05)}{{{T(hx_, hy_ - PULL_DY, 0, .2)};opacity:0}}",
            f"100%{{{T(hx_, hy_ - PULL_DY, 0, .2)};opacity:0}}"]
+    t_rk = t_build + 1.05                  # hidden until it drops onto the finished pad
+    rk[0] = f"0%{{{T(0, -90, 0, .9)};opacity:0}}"
+    rk.insert(1, f"{pc(t_rk - .01)}{{{T(0, -90, 0, .9)};opacity:0;animation-timing-function:cubic-bezier(.6,0,.8,.4)}}")
+    rk.insert(2, f"{pc(t_rk + .35)}{{{T(0, 0, 0, 1)};opacity:1}}")
+    rk.insert(3, f"{pc(t_rk + .45)}{{{T(0, 2, 0, 1)}}}")
+    rk.insert(4, f"{pc(t_rk + .55)}{{{T(0, 0, 0, 1)}}}")
 
     # the warship: slides down from the top right, hovers, beams, then backs out the way it came
-    sx0, sy0 = RK_X + hx_ - 76, RK_Y + hy_ - 45 - 34 - 105    # box corner so the emitter sits above the rocket
+    sx0, sy0 = RK_X + hx_ - 90, RK_Y + hy_ - 45 - 34 - 132    # box corner so the emitter sits above the rocket
     t_arr = tc + .2
     t_leave = t_pull + PULL_T + .6
-    ufo_css = (f".hero .ufo{{position:absolute;left:{sx0:.0f}px;top:{sy0:.0f}px;width:156px;height:156px;"
+    ufo_css = (f".hero .ufo{{position:absolute;left:{sx0:.0f}px;top:{sy0:.0f}px;width:192px;height:192px;"
                f"z-index:6;pointer-events:none;opacity:0;animation:ufo {HOP_T}s linear infinite}}"
                ".hero .ufo img{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}"
                f"@keyframes ufo{{0%,{pc(t_arr - 2.6)}{{opacity:0;transform:translate(520px,-300px)}}"
@@ -2368,7 +2375,7 @@ def _hero_css() -> str:
                f"{pc(t_leave + 2.2)}{{opacity:1;transform:translate(560px,-320px)}}"
                f"{pc(t_leave + 2.25)},100%{{opacity:0;transform:translate(560px,-320px)}}}}"
                # the tractor beam, from the emitter down past the rocket
-               f".hero .ufo .beam{{position:absolute;left:52px;width:48px;top:104px;height:{34 + 45 + 10}px;"
+               f".hero .ufo .beam{{position:absolute;left:66px;width:48px;top:132px;height:{34 + 45 + 10}px;"
                "transform-origin:50% 0;opacity:0;clip-path:polygon(30% 0,70% 0,100% 100%,0 100%);"
                "background:linear-gradient(180deg,rgba(104,220,175,.85),rgba(104,220,175,.3) 70%,rgba(104,220,175,.06)),"
                "repeating-linear-gradient(180deg,rgba(255,255,255,.35) 0 2px,transparent 2px 7px);"
@@ -2417,7 +2424,7 @@ def _hero_css() -> str:
             ".hero .blk{position:absolute;background-size:100% 100%;image-rendering:pixelated;z-index:4;"
             "pointer-events:none;transform-origin:50% 100%;opacity:0}"
             f".hero .hr{{position:absolute;left:{RK_X - RK_S / 2:.0f}px;top:{RK_Y - RK_S + 15}px;width:{RK_S}px;height:{RK_S}px;"
-            f"transform-origin:{RK_S / 2:.0f}px {RK_S - 15}px;z-index:3;pointer-events:none;animation:hr {HOP_T}s linear infinite}}"
+            f"transform-origin:{RK_S / 2:.0f}px {RK_S - 15}px;z-index:3;pointer-events:none;opacity:0;animation:hr {HOP_T}s linear infinite}}"
             f".hero .hr img{{position:absolute;inset:0;width:{RK_S}px;height:{RK_S}px;image-rendering:pixelated}}"
             f".hero .hr .fire{{opacity:0;animation:fire {HOP_T}s linear infinite}}"
             f".hero .tp{{position:absolute;width:6px;height:3px;background:{MINT};opacity:0;z-index:2;pointer-events:none}}"
@@ -2746,7 +2753,7 @@ def intro_html() -> str:
     return (f'<span class="rift">'
             f'<i class="crack" style="background-image:url(&quot;{svg_uri(cracks)}&quot;)"></i>'
             f'<i class="flash"></i><i class="ring"></i>'
-            f'<i class="tear"><i class="bhole"><i class="disk"></i><i class="core"></i></i><b>✦</b><b>✦</b><b>✦</b></i>'
+            f'<i class="tear"><i class="swirl"></i><i class="bhole"><i class="disk"></i><i class="core"></i></i><b>✦</b><b>✦</b><b>✦</b></i>'
             f'<i class="dof"></i>'
             f'<span class="bzi"><img src="{sprite_uri("guy20")}" alt=""><img class="sal" src="{sprite_uri("salute20")}" alt=""></span>'
             f'<span class="hello"><span class="bub"><span class="m1"><span class="hi">Hello there!</span> My name is Buzz '
@@ -2761,30 +2768,38 @@ INTRO_CSS = f"""
 .hero.intro div.hbw.hbw {{ animation:hbwait {INTRO_T}s linear both !important; }}
 @keyframes hbwait {{ 0%,95% {{ opacity:0; }} 100% {{ opacity:1; }} }}
 .hero .rift {{ position:absolute; left:calc(100% + 26px); top:50%; width:0; height:0; z-index:40; pointer-events:none; }}
-.hero .rift .tear {{ position:absolute; left:-36px; top:-78px; width:72px; height:156px; border-radius:50%; overflow:hidden;
-  background:radial-gradient(ellipse at 50% 50%, #04060F 0 40%, #0B1433 66%, #1D3A5C 100%);
-  box-shadow:0 0 0 3px #68DCAF, 0 0 22px 6px rgba(104,220,175,.7), 0 0 70px 22px rgba(104,220,175,.28),
-    inset 0 0 18px 4px rgba(104,220,175,.35);
+.hero .rift .tear {{ position:absolute; left:-68px; top:-140px; width:136px; height:280px; border-radius:50%; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 50%, #04060F 0 38%, #0B1433 64%, #1D3A5C 100%);
+  box-shadow:0 0 0 4px #68DCAF, 0 0 34px 10px rgba(104,220,175,.75), 0 0 120px 40px rgba(104,220,175,.3),
+    0 0 220px 80px rgba(104,220,175,.12), inset 0 0 30px 8px rgba(104,220,175,.4);
   transform:scale(0,0); animation:tear {INTRO_T}s cubic-bezier(.3,0,.2,1) forwards; }}
-.hero .rift .bhole {{ position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; }}
-.hero .rift .bhole .disk {{ position:absolute; inset:-6px -18px; border-radius:50%;
+.hero .rift .swirl {{ position:absolute; left:50%; top:50%; width:250px; height:250px; margin:-125px 0 0 -125px;
+  border-radius:50%; opacity:.9; filter:blur(1.5px);
+  background:repeating-conic-gradient(from 0deg, rgba(104,220,175,.0) 0deg 14deg, rgba(104,220,175,.5) 20deg,
+    rgba(120,160,255,.25) 26deg, rgba(104,220,175,0) 34deg 45deg);
+  -webkit-mask:radial-gradient(circle, transparent 0 14%, #000 30%, #000 52%, transparent 70%);
+          mask:radial-gradient(circle, transparent 0 14%, #000 30%, #000 52%, transparent 70%);
+  animation:swirl 2.6s linear infinite; }}
+@keyframes swirl {{ to {{ transform:rotate(-360deg); }} }}
+.hero .rift .bhole {{ position:absolute; left:50%; top:50%; width:110px; height:110px; margin:-55px 0 0 -55px; }}
+.hero .rift .bhole .disk {{ position:absolute; inset:-10px -32px; border-radius:50%;
   background:conic-gradient(from 0deg, rgba(255,190,110,0) 0deg, #FFC27A 50deg, rgba(255,140,60,.15) 120deg,
     #FFE2A8 200deg, rgba(255,160,80,.1) 280deg, rgba(255,190,110,0) 360deg);
   transform:rotateX(70deg) rotate(0); filter:blur(1.5px); animation:bhspin 2.2s linear infinite; }}
-.hero .rift .bhole .core {{ position:absolute; left:50%; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px;
-  border-radius:50%; background:#000; box-shadow:0 0 0 2px rgba(255,210,150,.85), 0 0 14px 4px rgba(255,170,90,.6); }}
+.hero .rift .bhole .core {{ position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px;
+  border-radius:50%; background:#000; box-shadow:0 0 0 3px rgba(255,210,150,.9), 0 0 24px 7px rgba(255,170,90,.65); }}
 @keyframes bhspin {{ to {{ transform:rotateX(70deg) rotate(360deg); }} }}
 .hero .rift .tear b {{ position:absolute; color:#fff; font-size:7px; font-weight:400; opacity:.85; }}
-.hero .rift .tear b:nth-of-type(1) {{ left:16px; top:22px; }} .hero .rift .tear b:nth-of-type(2) {{ left:46px; top:110px; font-size:5px; }}
-.hero .rift .tear b:nth-of-type(3) {{ left:22px; top:124px; font-size:6px; color:#68DCAF; }}
+.hero .rift .tear b:nth-of-type(1) {{ left:30px; top:40px; font-size:10px; }} .hero .rift .tear b:nth-of-type(2) {{ left:88px; top:198px; font-size:7px; }}
+.hero .rift .tear b:nth-of-type(3) {{ left:40px; top:222px; font-size:9px; color:#68DCAF; }}
 /* a flash and a shockwave as it rips open */
-.hero .rift .flash {{ position:absolute; left:-110px; top:-110px; width:220px; height:220px; border-radius:50%;
+.hero .rift .flash {{ position:absolute; left:-210px; top:-210px; width:420px; height:420px; border-radius:50%;
   background:radial-gradient(circle, rgba(255,255,255,.95) 0 18%, rgba(104,220,175,.55) 40%, rgba(104,220,175,0) 70%);
   opacity:0; animation:flash {INTRO_T}s ease-out forwards; }}
 @keyframes flash {{ 0%,20% {{ opacity:0; transform:scale(.3); }} 22% {{ opacity:1; transform:scale(1); }}
   30%,100% {{ opacity:0; transform:scale(1.6); }} }}
-.hero .rift .ring {{ position:absolute; left:-60px; top:-60px; width:120px; height:120px; border-radius:50%;
-  border:3px solid #68DCAF; opacity:0; animation:ring {INTRO_T}s ease-out forwards; }}
+.hero .rift .ring {{ position:absolute; left:-100px; top:-100px; width:200px; height:200px; border-radius:50%;
+  border:4px solid #68DCAF; box-shadow:0 0 18px rgba(104,220,175,.6); opacity:0; animation:ring {INTRO_T}s ease-out forwards; }}
 @keyframes ring {{ 0%,21.5% {{ opacity:0; transform:scale(.2); }} 22.5% {{ opacity:.9; }} 31%,100% {{ opacity:0; transform:scale(4.5); }} }}
 /* camera focus: everything behind Buzz and his message goes soft */
 .hero .rift .dof {{ position:absolute; left:-2400px; top:-1600px; width:4800px; height:3200px;
@@ -2823,7 +2838,7 @@ body:has(.hero.intro) .st-key-banner, body:has(.hero.intro) .st-key-top {{ anima
   17.2% {{ transform:scale(1.1,1.08); }}                     /* ...that rips wide open */
   19.4% {{ transform:scale(.95,1); }} 21.5%,87.1% {{ transform:scale(1,1); }}
   91.4% {{ transform:scale(.08,1); }} 95.7%,100.0% {{ transform:scale(0,0); }} }}
-.hero .rift .crack {{ position:absolute; left:-96px; top:-120px; width:192px; height:240px; background-size:100% 100%;
+.hero .rift .crack {{ position:absolute; left:-170px; top:-212px; width:340px; height:424px; background-size:100% 100%;
   opacity:0; animation:crack {INTRO_T}s ease forwards; filter:drop-shadow(0 0 3px rgba(104,220,175,.8)); }}
 @keyframes crack {{ 0.0%,14.3% {{ opacity:0; transform:scale(.6); }} 17.9% {{ opacity:1; transform:scale(1.05); }}
   21.5% {{ transform:scale(1); }} 84.2% {{ opacity:.8; }} 90.0%,100.0% {{ opacity:0; transform:scale(.7); }} }}
@@ -2937,7 +2952,7 @@ def map_html() -> str:
             f'{ladder_html()}'
             f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>{impact_html()}'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
-            f'<div class="ufo"><i class="beam"></i><img src="{sprite_uri("destroyer")}" alt=""></div>'
+            f'<div class="ufo"><i class="beam"></i><img src="{sprite_uri("wedge")}" alt=""></div>'
             + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 31)) +
             f'{LETTERS}<span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'
             f'<p>Build your own landing page in 7 missions, with Buzz as your <span class="gd">guide.{intro_html() if intro else ""}</span></p>'

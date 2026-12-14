@@ -590,3 +590,59 @@ def _destroyer():
 
 
 SPRITES["destroyer"] = _destroyer()
+
+
+def _wedge():
+    """A light grey wedge warship seen a little from above: a long triangular top deck pointing left, a darker
+    belly, stepped blocks and a bridge on a slim tower at the back, mint engines and a tractor emitter underneath.
+    64 x 28 pixels."""
+    W, H = 64, 28
+    c = {}
+    up = lambda x: round(18 - x * 13 / 58)        # noqa: E731
+    lo = lambda x: round(18 + x * 3 / 58)         # noqa: E731
+    ridge = lambda x: 18 - x * 5 / 58             # noqa: E731
+    for x in range(1, 60):                         # top deck: a triangle opening from the nose
+        for y in range(up(x), lo(x) + 1):
+            c[(y, x)] = "l" if abs(y - ridge(x)) < .6 else ("L" if y < ridge(x) else "S")
+        for y in range(lo(x) + 1, lo(x) + 2 + round(x / 12)):   # darker belly, thicker towards the back
+            c[(y, x)] = "D"
+    for x in range(10, 36, 5):                     # trench lines on the deck
+        c[(up(x) + 2, x)] = c[(up(x) + 2, x + 1)] = "S"
+    def block(x0, x1, y0, y1):
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1):
+                c[(y, x)] = "L" if y == y0 else ("S" if x >= x1 - 1 else "l")
+            c[(y1 + 1, x)] = "q"                   # a crisp shadow line where it sits on the deck
+    block(36, 56, 10, 13)
+    block(43, 55, 7, 9)
+    for x in range(49, 52):                        # slim tower
+        for y in range(3, 7):
+            c[(y, x)] = "l" if x < 51 else "S"
+    for x in range(44, 57):                        # the bridge, wide and flat
+        c[(1, x)] = "L"
+        c[(2, x)] = "l"
+    for x in (46, 49, 52, 55):
+        c[(2, x)] = "g"
+    for y in range(9, 24):                         # engines
+        c[(y, 60)] = "D"
+        c[(y, 61)] = "g" if y % 2 else "w"
+    for x in range(26, 34):                        # tractor emitter under the belly
+        c[(lo(30) + 4, x)] = "D"
+        c[(lo(30) + 5, x)] = "g"
+    out = [["."] * W for _ in range(H)]
+    for (y, x), col in c.items():
+        if 0 <= y < H and 0 <= x < W:
+            out[y][x] = col
+    res = [r[:] for r in out]
+    for y in range(H):
+        for x in range(W):
+            if out[y][x] != ".":
+                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    yy, xx = y + dy, x + dx
+                    if 0 <= yy < H and 0 <= xx < W and out[yy][xx] == ".":
+                        res[yy][xx] = "q"
+    return ["".join(r) for r in res]
+
+
+PALETTE.update({"L": "#E4E7EC", "l": "#C3C8D1", "S": "#A6ADBA", "D": "#7C8496", "q": "#4A5366"})
+SPRITES["wedge"] = _wedge()
