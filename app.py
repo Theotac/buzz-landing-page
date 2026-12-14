@@ -8,6 +8,7 @@ Run:  python3 -m streamlit run app.py
 """
 
 import html
+import re
 import time
 
 import streamlit as st
@@ -21,11 +22,11 @@ CARD_H = 600  # the big card and the rail share this height so the connector lin
 # --------------------------------------------------------------------------- #
 
 STEPS = [
-    {"name": "Spark", "title": "What annoys you?"},
-    {"name": "Audience", "title": "Who's it for?"},
+    {"name": "Inspire", "title": "Find your style."},
+    {"name": "Spark", "title": "What bugs you?"},
+    {"name": "Audience", "title": "Who has it?"},
     {"name": "Promise", "title": "Name it. Pitch it."},
-    {"name": "Proof", "title": "Why should they care?"},
-    {"name": "Look", "title": "Pick a vibe."},
+    {"name": "Proof", "title": "Pick three reasons."},
     {"name": "Prompt", "title": "Your AI brief."},
     {"name": "Launch", "title": "You're live."},
 ]
@@ -47,37 +48,106 @@ CHIP_W = 172
 CHIP_Y = [28 + i * (CARD_H - 56 - CHIP_H) / (len(STEPS) - 1) for i in range(len(STEPS))]
 
 # Which answers make a step "done" (empty: done once visited).
-STEP_KEYS = [["problem", "area"], ["who", "motive"], ["name", "headline", "sub"],
-             ["f1", "f2", "f3"], ["palette", "tone"], [], []]
+STEP_KEYS = [["style"], ["problem"], ["who", "motive"], ["name", "headline"], ["benefits"], [], []]
 
-
-AREAS = ["School", "Climate", "Health", "Money", "Music", "Sport"]
-MOTIVES = ["Saving time", "Saving money", "Having fun", "Feeling confident"]
-PALETTES = {
-    "Paper": {"bg": "#F6F3EC", "ink": "#1C1B19", "accent": "#C2410C", "soft": "#EDE7DB"},
-    "Night": {"bg": "#0F1115", "ink": "#EDEEF0", "accent": "#7DD3FC", "soft": "#1B1F27"},
-    "Forest": {"bg": "#EEF2EC", "ink": "#16241B", "accent": "#2F7D4F", "soft": "#DCE6D8"},
-    "Candy": {"bg": "#FFF4F7", "ink": "#2A1520", "accent": "#E11D74", "soft": "#FBE1EA"},
+# Website styles for the mood board. Each is my own redraw of a look, captioned with a real site
+# that has that feel, so the student knows where to look for more.
+STYLES = {
+    "Editorial": dict(ref="laurence.com", bg="#F7F3EA", ink="#1F1B16", sub="#6B6256", accent="#D95926",
+                      head="'Source Serif 4', Georgia, serif", hw=400, ls="-0.02em", radius="3px", center=False,
+                      glow="", btn_extra="", cta="Get early access  →",
+                      feat="border-top:1.5px solid #1F1B16;padding:12px 2px 0;"),
+    "Clean": dict(ref="apple.com", bg="#FFFFFF", ink="#1D1D1F", sub="#6E6E73", accent="#0071E3",
+                  head="'Inter', system-ui, sans-serif", hw=700, ls="-0.04em", radius="999px", center=True,
+                  glow="", btn_extra="", cta="Try it free",
+                  feat="background:#F5F5F7;border-radius:18px;padding:16px;"),
+    "Night": dict(ref="linear.app", bg="#0B0C10", ink="#F2F3F5", sub="#9BA0AC", accent="#8B7CF6",
+                  head="'Inter', system-ui, sans-serif", hw=600, ls="-0.045em", radius="8px", center=True,
+                  glow="radial-gradient(60% 55% at 50% 0%, rgba(139,124,246,.38), transparent 70%),",
+                  btn_extra="", cta="Start building  →",
+                  feat="background:#15171E;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:16px;"),
+    "Playful": dict(ref="duolingo.com", bg="#FFFFFF", ink="#3C3C3C", sub="#777777", accent="#58CC02",
+                    head="'Nunito', system-ui, sans-serif", hw=900, ls="-0.01em", radius="14px", center=True,
+                    glow="", btn_extra="box-shadow:0 4px 0 #46A302;", cta="Let's go!",
+                    feat="background:#F1FBE8;border:2px solid #D7F2C0;border-radius:16px;padding:16px;"),
 }
-TONES = ["Friendly", "Bold", "Calm"]
+# Made-up sample pages shown in the mood-board windows.
+SAMPLES = {
+    "Editorial": ("Fieldnotes", "Ideas worth slowing down for.", "Essays and tools for people who think in drafts."),
+    "Clean": ("Orbit", "Light. Fast. Yours.", "The simplest way to keep everything in sync."),
+    "Night": ("Vector", "Build at the speed of thought.", "The tool for teams who ship every day."),
+    "Playful": ("Bloop", "Learn something new every day!", "Five fun minutes a day. Free forever."),
+}
+SAMPLE_FEATS = ["Fast to set up", "Works everywhere", "Free to start"]
+
+# Ready-made ideas. Picking a problem decides which suggestions the later steps offer.
+PACKS = [
+    dict(short="Homework is everywhere", area="School",
+         problem="Every teacher posts homework somewhere different, so I miss deadlines.",
+         who=["Students in grades 9–12", "Parents who want less nagging", "Teachers tired of reminders"],
+         names=["Due", "Stack", "Nudge"],
+         heads=[("Every deadline. One place.", "All your homework from every class in one calm list."),
+                ("Never miss homework again.", "A nudge the night before anything is due."),
+                ("Your week, finally clear.", "See what's due, what's next and what can wait.")],
+         benefits=["See your whole week at a glance", "A nudge the night before", "Works with your school apps",
+                   "Split big projects into steps", "Plan with a study buddy", "Free for students"]),
+    dict(short="Group chats are chaos", area="Friends",
+         problem="Plans get lost in hundreds of group-chat messages.",
+         who=["Friend groups planning weekends", "Sports teams and clubs", "Families with busy calendars"],
+         names=["Huddle", "Plan'd", "Sorted"],
+         heads=[("Plans, not 400 messages.", "Vote on a time, a place and who brings snacks."),
+                ("Make plans in one tap.", "Everyone answers, nobody scrolls."),
+                ("The group chat, sorted.", "Decisions pinned. Noise gone.")],
+         benefits=["Vote on times in one tap", "See who's in at a glance", "Reminders before you meet",
+                   "Works with any chat app", "Split costs fairly", "No sign-up for friends"]),
+    dict(short="Nothing to cook", area="Food",
+         problem="There's food at home but nobody knows what to make with it.",
+         who=["Teens cooking for themselves", "Busy parents", "Students on a budget"],
+         names=["Fridgey", "Pantry", "Snack Lab"],
+         heads=[("Dinner from what you've got.", "Snap your fridge, get three recipes in seconds."),
+                ("Cook more. Waste less.", "Recipes built around what's already at home."),
+                ("No shopping trip needed.", "Easy meals from five ingredients or fewer.")],
+         benefits=["Recipes from a fridge photo", "Meals in 20 minutes", "Less food in the bin",
+                   "Step-by-step videos", "Cheap, simple ingredients", "Save your favourites"]),
+    dict(short="My phone eats my time", area="Focus",
+         problem="I pick up my phone to check one thing and lose an hour.",
+         who=["Students before exams", "Gamers who want balance", "Anyone who scrolls too much"],
+         names=["Lock In", "Deep", "Hourglass"],
+         heads=[("Get your hours back.", "Block the scroll, keep what matters."),
+                ("Focus like it's exam week.", "Timed sessions with friends keep you honest."),
+                ("Less scroll. More life.", "See where your time goes, then take it back.")],
+         benefits=["Focus timer with friends", "Blocks the apps you choose", "Weekly screen-time report",
+                   "Streaks that keep you going", "Rewards for real breaks", "Works on phone and laptop"]),
+    dict(short="Can't find a team", area="Sport",
+         problem="It's hard to find people nearby to play sports with.",
+         who=["Teens new to a town", "Casual players", "Local clubs looking for members"],
+         names=["Pickup", "Squad", "Kickoff"],
+         heads=[("Find a game tonight.", "See who's playing near you and jump in."),
+                ("Your next team is nearby.", "Match with players at your level."),
+                ("Never play alone.", "Pickup games for every sport, every evening.")],
+         benefits=["Games near you, live", "Match by skill level", "Chat with your team",
+                   "Book a court in the app", "Safe, age-checked profiles", "Free to join"]),
+    dict(short="Clothes I never wear", area="Planet",
+         problem="My wardrobe is full but I wear the same five things.",
+         who=["Teens who love fashion", "Students saving money", "Anyone who cares about the planet"],
+         names=["Rewear", "Swapr", "Closet Swap"],
+         heads=[("New look. Zero cost.", "Swap clothes you never wear with people nearby."),
+                ("Your closet, refreshed.", "Trade, don't buy. Better for you and the planet."),
+                ("Wear it again.", "Outfit ideas from what you already own.")],
+         benefits=["Swap with people nearby", "Daily outfit ideas", "Track what you wear",
+                   "No money needed", "Less waste, more style", "Safe local meetups"]),
+]
+MOTIVES = ["Saving time", "Saving money", "Having fun", "Feeling confident"]
 
 DEFAULTS = {
-    "problem": "", "area": None, "who": "", "motive": None,
-    "name": "", "headline": "", "sub": "",
-    "f1": "", "f2": "", "f3": "",
-    "palette": "Paper", "tone": "Friendly",
+    "style": None, "pack": None, "problem": "", "who": "", "motive": None,
+    "name": "", "headline": "", "sub": "", "benefits": [],
 }
 
 EXAMPLE = {
-    "problem": "I lose track of homework deadlines because every teacher posts them somewhere different.",
-    "area": "School", "who": "Students in grades 9 to 12 juggling five or more subjects",
-    "motive": "Saving time", "name": "Due",
-    "headline": "Every deadline. One place. Zero surprises.",
-    "sub": "Due pulls homework from every class into a single calm list, so you always know what's next.",
-    "f1": "See the whole week at a glance",
-    "f2": "Get a nudge the evening before something is due",
-    "f3": "Works with the apps your teachers already use",
-    "palette": "Paper", "tone": "Friendly",
+    "style": "Editorial", "pack": 0, "problem": PACKS[0]["problem"], "who": PACKS[0]["who"][0],
+    "motive": "Saving time", "name": "Due", "headline": PACKS[0]["heads"][0][0], "sub": PACKS[0]["heads"][0][1],
+    "benefits": PACKS[0]["benefits"][:3],
 }
 
 # --------------------------------------------------------------------------- #
@@ -122,7 +192,52 @@ def to_map() -> None:
 
 def fill_example() -> None:
     for k, v in EXAMPLE.items():
-        ss[k] = v
+        ss[k] = list(v) if isinstance(v, list) else v
+
+
+def pack() -> dict:
+    """Suggestions follow the problem the student picked (the first one until they pick)."""
+    return PACKS[ss.pack if ss.pack is not None else 0]
+
+
+def pick_style(i: int) -> None:
+    ss.style = list(STYLES)[i]
+
+
+def pick_problem(i: int) -> None:
+    ss.pack = i
+    ss.problem = PACKS[i]["problem"]
+
+
+def pick_who(i: int) -> None:
+    ss.who = pack()["who"][i]
+
+
+def pick_name(i: int) -> None:
+    ss.name = pack()["names"][i]
+
+
+def pick_head(i: int) -> None:
+    ss.headline, ss.sub = pack()["heads"][i]
+
+
+def toggle_benefit(i: int) -> None:
+    b = pack()["benefits"][i]
+    if b in ss.benefits:
+        ss.benefits = [x for x in ss.benefits if x != b]
+    elif len(ss.benefits) < 3:
+        ss.benefits = ss.benefits + [b]
+
+
+def feats() -> list:
+    """Three benefits: the student's picks, topped up from the example so previews are never empty."""
+    out = list(ss.benefits)
+    for b in EXAMPLE["benefits"]:
+        if len(out) >= 3:
+            break
+        if b not in out:
+            out.append(b)
+    return out[:3]
 
 
 def val(key: str) -> str:
@@ -137,7 +252,7 @@ def val(key: str) -> str:
 
 st.html(f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;600;700&family=Nunito:wght@700;900&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap');
 
 #MainMenu, header[data-testid="stHeader"], footer, [data-testid="stToolbar"] {{ display: none !important; }}
 
@@ -355,6 +470,37 @@ st.html(f"""
 .st-key-card [data-baseweb="input"], .st-key-card [data-baseweb="textarea"] {{ pointer-events:auto; }}
 
 
+/* choice tiles: drawn card + invisible button on top */
+[class*="st-key-tile_"] {{ position:relative; gap:0 !important; }}
+[class*="st-key-tile_"] [class*="st-key-tb_"] {{ position:absolute !important; inset:0; z-index:2; width:100% !important; height:100%; }}
+[class*="st-key-tb_"] > div, [class*="st-key-tb_"] .stButton {{ width:100% !important; height:100%; }}
+[class*="st-key-tb_"] button {{ width:100%; height:100%; opacity:0; cursor:pointer; }}
+.tile {{ position:relative; background:#FAF9F7; border:1.5px solid #ECE8E1; border-radius:14px; padding:12px 14px;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease; }}
+.tile.prob {{ min-height:82px; box-sizing:border-box; }}
+.tile.head {{ min-height:96px; box-sizing:border-box; }}
+.tile.sm {{ padding:9px 14px; }}
+.tile.wt {{ padding:6px; background:#fff; }}
+.tile .tk {{ font-size:10.5px; font-weight:700; color:#A39E94; text-transform:uppercase; letter-spacing:.1em; }}
+.tile .tt {{ font-size:15px; font-weight:600; color:{NAVY}; line-height:1.3; margin-top:2px; padding-right:18px; }}
+.tile .ts {{ font-size:12.5px; color:#7A7569; margin-top:5px; line-height:1.35; }}
+.tile.on {{ background:#fff; border-color:{NAVY}; box-shadow:0 8px 20px rgba(20,27,52,.10); }}
+.tile.on::after {{ content:"✓"; position:absolute; top:-8px; right:-8px; width:22px; height:22px; border-radius:50%;
+  background:{MINT}; color:{NAVY}; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center;
+  box-shadow:0 0 0 3px #fff; z-index:3; }}
+.tile.on[data-n]::after {{ content:attr(data-n); }}
+[class*="st-key-tile_"]:has(button:hover) .tile:not(.on) {{ border-color:#CFCAC0; background:#fff; transform:translateY(-2px);
+  box-shadow:0 8px 18px rgba(28,27,25,.08); }}
+[class*="st-key-tile_"]:has(button:active) .tile {{ transform:scale(.97); }}
+.win {{ border-radius:10px; overflow:hidden; border:1px solid #E5E1DA; background:#fff; }}
+.wbar {{ height:22px; display:flex; align-items:center; gap:5px; padding:0 9px; background:#F3F1ED; border-bottom:1px solid #E8E4DD; }}
+.wbar i {{ width:7px; height:7px; border-radius:50%; background:#D9D5CE; display:block; }}
+.wbar span {{ margin:0 auto; transform:translateX(-12px); font-size:10.5px; color:#8A857C; background:#fff; padding:1px 16px; border-radius:6px; }}
+.wview {{ overflow:hidden; }}
+.cap {{ display:flex; justify-content:space-between; align-items:baseline; font-size:13px; padding:6px 4px 0; }}
+.cap b {{ color:{NAVY}; font-weight:700; }}
+.cap span {{ color:#9A958C; font-size:12px; }}
+
 /* small bits */
 .headline-preview {{ margin:.8rem 0 0 1.8rem; padding:18px 22px; border-radius:16px; background:#FAF9F7;
   border:1px dashed #E2DED6; font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:28px; line-height:1.15; }}
@@ -378,61 +524,124 @@ def label(text: str) -> None:
     st.html(f'<div class="lbl">{text}</div>')
 
 
+def tile(group: str, i: int, inner: str, on: bool, cb, cls: str = "", badge: str = "") -> None:
+    """A clickable card: drawn HTML with an invisible button stretched over it."""
+    with st.container(key=f"tile_{group}_{i}"):
+        b = f' data-n="{badge}"' if badge else ""
+        st.html(f'<div class="tile {cls}{" on" if on else ""}"{b}>{inner}</div>')
+        st.button("Pick", key=f"tb_{group}_{i}", on_click=cb, args=(i,))
+
+
+def grid(n: int, cols: int, gap: str = "small"):
+    """Yield (index, column) row by row, so tiles in one row line up."""
+    for r in range(0, n, cols):
+        row = st.columns(cols, gap=gap)
+        for c in range(min(cols, n - r)):
+            yield r + c, row[c]
+
+
+def site_html(style: str, name: str, head: str, sub: str, fts: list, w: int = 960) -> str:
+    """A whole landing page in one of the styles, drawn at 960px wide (shrunk with zoom where shown)."""
+    t = STYLES[style]
+    e = html.escape
+    al = "center" if t["center"] else "left"
+    mx = "margin-left:auto;margin-right:auto;" if t["center"] else ""
+    cards = "".join(
+        f'<div style="flex:1;{t["feat"]}"><div style="color:{t["accent"]};font-size:13px;font-weight:700;margin-bottom:6px">0{n}</div>'
+        f'<div style="font-size:16px;line-height:1.35">{e(f)}</div></div>' for n, f in enumerate(fts, start=1))
+    return f"""<div style="width:{w}px;box-sizing:border-box;background:{t['glow']}{t['bg']};color:{t['ink']};
+      font-family:'Inter',system-ui,sans-serif;padding:26px 44px 40px">
+  <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px">
+    <b style="font-size:18px;font-family:{t['head']};font-weight:{max(t['hw'], 600)}">{e(name)}</b>
+    <span style="color:{t['sub']}">Features&nbsp;&nbsp;&nbsp;Pricing&nbsp;&nbsp;&nbsp;About</span></div>
+  <div style="text-align:{al};padding:46px 0 34px">
+    <div style="font-family:{t['head']};font-size:60px;font-weight:{t['hw']};letter-spacing:{t['ls']};line-height:1.04;max-width:720px;{mx}">{e(head)}</div>
+    <div style="font-size:19px;color:{t['sub']};line-height:1.5;max-width:560px;margin-top:16px;{mx}">{e(sub)}</div>
+    <div style="margin-top:26px"><span style="display:inline-block;background:{t['accent']};color:#fff;padding:13px 26px;
+      border-radius:{t['radius']};font-size:16px;font-weight:700;{t['btn_extra']}">{t['cta']}</span></div>
+  </div>
+  <div style="display:flex;gap:16px">{cards}</div>
+</div>"""
+
+
+def window(url: str, inner: str, zoom: float, height: int | None, bg: str) -> str:
+    h = f"height:{height}px;" if height else ""
+    return (f'<div class="win"><div class="wbar"><i></i><i></i><i></i><span>{html.escape(url)}</span></div>'
+            f'<div class="wview" style="{h}background:{bg}"><div style="zoom:{zoom}">{inner}</div></div></div>')
+
+
+def step_inspire() -> None:
+    names = list(STYLES)
+    for i, col in grid(len(names), 2):
+        name, t = names[i], STYLES[names[i]]
+        n, h, sub = SAMPLES[name]
+        inner = (window(f"{n.lower()}.com", site_html(name, n, h, sub, SAMPLE_FEATS), .36, 104, t["bg"])
+                 + f'<div class="cap"><b>{name}</b><span>like {t["ref"]}</span></div>')
+        with col:
+            tile("insp", i, inner, ss.style == name, pick_style, cls="wt")
+
+
 def step_spark() -> None:
-    st.text_area("problem", key="problem", label_visibility="collapsed", height=96,
-                 placeholder="Homework deadlines are posted in five different places.")
-    label("Area")
-    st.pills("area", AREAS, key="area", label_visibility="collapsed")
+    for i, col in grid(len(PACKS), 3):
+        pk = PACKS[i]
+        with col:
+            tile("spark", i, f'<div class="tk">{pk["area"]}</div><div class="tt">{pk["short"]}</div>',
+                 ss.problem == pk["problem"], pick_problem, cls="prob")
+    st.text_input("problem", key="problem", label_visibility="collapsed",
+                  placeholder="Or write your own…")
 
 
 def step_audience() -> None:
-    st.text_input("who", key="who", label_visibility="collapsed",
-                  placeholder="16-year-olds juggling five subjects")
+    cols = st.columns(3, gap="small")
+    for i, w in enumerate(pack()["who"]):
+        with cols[i]:
+            tile("who", i, f'<div class="tt">{w}</div>', ss.who == w, pick_who, cls="prob")
+    st.text_input("who", key="who", label_visibility="collapsed", placeholder="Or describe them yourself…")
     label("They want")
     st.pills("motive", MOTIVES, key="motive", label_visibility="collapsed")
 
 
 def step_promise() -> None:
     label("Name")
-    st.text_input("name", key="name", label_visibility="collapsed", placeholder="Due")
+    cols = st.columns([1, 1, 1, 1.6], gap="small", vertical_alignment="center")
+    for i, n in enumerate(pack()["names"]):
+        with cols[i]:
+            tile("name", i, f'<div class="tt">{n}</div>', ss.name == n, pick_name, cls="sm")
+    with cols[3]:
+        st.text_input("name", key="name", label_visibility="collapsed", placeholder="Or your own…")
     label("Headline")
+    cols = st.columns(3, gap="small")
+    for i, (h, sub) in enumerate(pack()["heads"]):
+        with cols[i]:
+            tile("head", i, f'<div class="tt">{h}</div><div class="ts">{sub}</div>',
+                 ss.headline == h, pick_head, cls="head")
     st.text_input("headline", key="headline", label_visibility="collapsed",
-                  placeholder="Every deadline. One place.")
-    label("One-liner")
-    st.text_input("sub", key="sub", label_visibility="collapsed",
-                  placeholder="All your homework in one calm list.")
+                  placeholder="Or write your own headline…")
 
 
 def step_proof() -> None:
-    for i, ph in enumerate(["See your whole week", "Get a nudge the night before",
-                            "Works with your school apps"], start=1):
-        st.text_input(f"f{i}", key=f"f{i}", label_visibility="collapsed", placeholder=f"{i}.  {ph}")
-
-
-def step_look() -> None:
-    label("Colours")
-    st.pills("palette", list(PALETTES), key="palette", label_visibility="collapsed")
-    sw = ""
-    for name, p in PALETTES.items():
-        on = " on" if ss.palette == name else ""
-        sw += (f'<div class="sw{on}" style="background:{p["bg"]};color:{p["ink"]}">{name}'
-               f'<div class="dots"><i style="background:{p["ink"]}"></i><i style="background:{p["accent"]}"></i>'
-               f'<i style="background:{p["soft"]}"></i></div></div>')
-    st.html(f'<div class="swatches">{sw}</div>')
-    label("Tone")
-    st.pills("tone", TONES, key="tone", label_visibility="collapsed")
+    label(f"{len(ss.benefits)} of 3 picked")
+    bs = pack()["benefits"]
+    for i, col in grid(len(bs), 3):
+        b = bs[i]
+        on = b in ss.benefits
+        with col:
+            tile("proof", i, f'<div class="tt">{b}</div>', on, toggle_benefit, cls="prob",
+                 badge=str(ss.benefits.index(b) + 1) if on else "")
 
 
 def build_prompt() -> str:
     m = lambda k: f"<mark>{html.escape(str(val(k)))}</mark>"  # noqa: E731
+    f1, f2, f3 = (f"<mark>{html.escape(b)}</mark>" for b in feats())
+    style = val("style")
     return (
         f"Design a one-page landing page for {m('name')}.\n\n"
         f"The problem: {m('problem')}\n"
         f"It is for: {m('who')}, who care most about {m('motive')}.\n\n"
         f"Headline: {m('headline')}\n"
         f"Subheading: {m('sub')}\n\n"
-        f"Three benefits: {m('f1')}; {m('f2')}; {m('f3')}.\n\n"
-        f"Style: the {m('palette')} palette, a {m('tone')} tone. One clear call to action."
+        f"Three benefits: {f1}; {f2}; {f3}.\n\n"
+        f"Style: {m('style')}, in the spirit of {STYLES[style]['ref']}. One clear call to action."
     )
 
 
@@ -441,33 +650,18 @@ def step_prompt() -> None:
 
 
 def landing_html() -> str:
-    p = PALETTES[ss.palette or "Paper"]
-    e = lambda k: html.escape(str(val(k)))  # noqa: E731
-    cta = {"Friendly": "Try it free", "Bold": "Start now", "Calm": "Get early access"}[ss.tone or "Friendly"]
-    feats = "".join(
-        f'<div style="flex:1;background:{p["soft"]};border-radius:14px;padding:12px 16px;font-size:13.5px;line-height:1.4">'
-        f'<div style="color:{p["accent"]};font-size:12px;margin-bottom:6px">0{i}</div>{e(f"f{i}")}</div>'
-        for i in (1, 2, 3))
-    return f"""
-<div style="background:{p['bg']};color:{p['ink']};border-radius:18px;padding:18px 28px 24px;
-            font-family:'Plus Jakarta Sans',system-ui,sans-serif;border:1px solid rgba(0,0,0,.06)">
-  <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;opacity:.85">
-    <b style="font-size:15px">{e('name')}</b><span>How it works &nbsp;·&nbsp; About</span>
-  </div>
-  <div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:32px;font-weight:700;letter-spacing:-0.035em;line-height:1.08;margin:16px 0 8px;max-width:560px">
-    {e('headline')}</div>
-  <div style="font-size:15px;line-height:1.55;opacity:.75;max-width:480px">{e('sub')}</div>
-  <div style="margin:14px 0 18px"><span style="background:{p['ink']};color:{p['bg']};padding:10px 18px;
-       border-radius:999px;font-size:14px">{cta} →</span></div>
-  <div style="display:flex;gap:12px">{feats}</div>
-</div>"""
+    style = val("style")
+    slug = re.sub(r"[^a-z0-9]", "", str(val("name")).lower()) or "yourpage"
+    return window(f"{slug}.com", site_html(style, val("name"), val("headline"), val("sub"), feats(), w=1100),
+                  .65, None, STYLES[style]["bg"])
 
 
 def step_launch() -> None:
     st.html(landing_html())
 
 
-BODIES = [step_spark, step_audience, step_promise, step_proof, step_look, step_prompt, step_launch]
+BODIES = [step_inspire, step_spark, step_audience, step_promise, step_proof, step_prompt, step_launch]
+
 
 # --------------------------------------------------------------------------- #
 # Rail: small cards plus the line that ties the current one to the big card
@@ -483,7 +677,8 @@ def is_done(i: int) -> bool:
         return False
     if i == len(STEPS) - 1:
         return True
-    return bool(STEP_KEYS[i]) and all(ss.get(k) for k in STEP_KEYS[i])
+    filled = lambda k: len(ss.benefits) == 3 if k == "benefits" else bool(ss.get(k))  # noqa: E731
+    return bool(STEP_KEYS[i]) and all(filled(k) for k in STEP_KEYS[i])
 
 
 def rail_html(active: int) -> str:
@@ -595,6 +790,10 @@ def map_html() -> str:
 # Page
 # --------------------------------------------------------------------------- #
 
+if ss.view == "card":
+    ss.visited.add(ss.step)
+
+
 def banner_go() -> None:
     nxt = next((i for i in range(len(STEPS)) if not is_done(i)), len(STEPS) - 1)
     ss.view = "card"
@@ -616,9 +815,6 @@ with st.container(horizontal=True, vertical_alignment="center", key="top"):
     with st.container(horizontal=True, vertical_alignment="center", key="navlinks"):
         st.button("Overview", key="nav_map", on_click=to_map)
         st.button("Exercises", key="nav_card", on_click=jump, args=(ss.step,))
-
-if ss.view == "card":
-    ss.visited.add(ss.step)
 
 if ss.view == "map":
     with st.container(key="map"):
