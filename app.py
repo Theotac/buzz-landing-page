@@ -17,7 +17,7 @@ import streamlit as st
 
 st.set_page_config(page_title="LearnEAI · Build your first landing page", layout="wide")
 
-CARD_H = 600  # the big card and the rail share this height so the connector lines up
+CARD_H = 650  # the big card and the rail share this height so the connector lines up
 
 # --------------------------------------------------------------------------- #
 # Content
@@ -334,11 +334,7 @@ st.html(f"""
 /* buttons: every one gives a little physical press */
 .stApp button {{ transition: transform .09s ease, box-shadow .12s ease, background .15s ease, border-color .15s ease !important; }}
 .stApp button:active {{ transform: translateY(1px) scale(.97); }}
-.stButton button[kind="primary"] {{ box-shadow: 0 1px 0 rgba(255,255,255,.12) inset, 0 2px 0 #000, 0 6px 14px rgba(28,27,25,.18); }}
-.stButton button[kind="primary"]:hover {{ transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,.12) inset, 0 3px 0 #000, 0 10px 20px rgba(28,27,25,.2); }}
-.stButton button[kind="primary"]:active {{ transform: translateY(2px) scale(.98); box-shadow: 0 0 0 #000, 0 2px 6px rgba(28,27,25,.2); }}
-.stButton button[kind="secondary"]:not([class*="pills"]) {{ box-shadow: 0 2px 0 #E2DED6; }}
-.stButton button[kind="secondary"]:active {{ box-shadow: 0 0 0 #E2DED6; transform: translateY(2px) scale(.98); }}
+.stButton button:active {{ transform: scale(.96); }}
 .st-key-card button[kind^="pills"]:active {{ transform: scale(.94); }}
 .st-key-example button, .st-key-example button:active,
 [class*="st-key-nav_"] button, [class*="st-key-nav_"] button:active {{ box-shadow:none !important; }}
@@ -355,6 +351,19 @@ st.html(f"""
 .stButton button:hover {{ border-color:#1C1B19; color:#1C1B19; }}
 .stButton button[kind="primary"] {{ background:#1C1B19; border-color:#1C1B19; color:#fff; }}
 .stButton button[kind="primary"]:hover {{ background:#000; color:#fff; }}
+/* card buttons, like learneai.com's pills: navy at rest, mint on hover */
+.st-key-nav .stButton button {{ padding:.72rem 1.9rem; font-size:16px; font-weight:700; letter-spacing:-0.01em;
+  border:1.5px solid #DCD8D0; background:#fff; color:{NAVY}; box-shadow:none !important;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .09s ease !important; }}
+.st-key-nav .stButton button p {{ font-size:16px; font-weight:700; color:inherit !important; }}
+.st-key-nav .stButton button[kind="primary"] {{ background:{NAVY}; border-color:{NAVY}; color:#fff; }}
+.st-key-nav .stButton button:hover, .st-key-nav .stButton button[kind="primary"]:hover {{
+  background:{MINT}; border-color:{MINT}; color:{NAVY}; }}
+.st-key-nav .stButton button:active {{ transform:scale(.96); }}
+.st-key-nav .st-key-example button, .st-key-nav .st-key-example button:hover {{ background:transparent; border:none; padding:0;
+  font-size:13px; font-weight:500; }}
+.st-key-nav .st-key-example button p {{ font-size:13px; font-weight:500; color:#8A857C !important; }}
+.st-key-nav .st-key-example button:hover p {{ color:{NAVY} !important; }}
 .st-key-example {{ margin-left:auto; }}
 .st-key-example button {{ border:none; background:transparent; color:#8A857C; padding:0; font-size:13px; }}
 .st-key-example button:hover {{ color:#1C1B19; background:transparent; }}
