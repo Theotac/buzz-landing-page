@@ -1947,15 +1947,66 @@ def _block_uri(w: int, h: int, mint_top: bool = False) -> str:
     return "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
 
 
+def _svg_px(cells: dict, W: int, H: int) -> str:
+    rects = "".join(f"<rect x='{x}' y='{y}' width='1' height='1' fill='{c}'/>" for (x, y), c in cells.items())
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {W} {H}' shape-rendering='crispEdges'>{rects}</svg>"
+    return "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+
+
+def _step_uri(w: int) -> str:
+    """A floating space step: a thin navy-edged slab with a mint light strip underneath."""
+    W, H = w + 2, 6
+    c = {}
+    for x in range(1, w + 1):
+        c[(x, 0)] = "#16203B"; c[(x, 3)] = "#16203B"
+        c[(x, 1)] = "#FFFFFF"; c[(x, 2)] = "#E4E0D8"
+    for y in range(1, 3):
+        c[(0, y)] = "#16203B"; c[(w + 1, y)] = "#16203B"
+    for x in range(2, w, 2):                       # little lights underneath
+        c[(x, 4)] = "#68DCAF"
+    for x in range(3, w - 1, 4):
+        c[(x, 5)] = "#BFF0DC"
+    return _svg_px(c, W, H)
+
+
+def _tower_uri(w: int, h: int) -> str:
+    """The launch platform: a white deck with a navy rim, standing on a navy lattice tower."""
+    W, H = w + 2, h
+    c = {}
+    for x in range(W):                             # deck
+        c[(x, 0)] = "#16203B"; c[(x, 3)] = "#16203B"
+    for x in range(1, W - 1):
+        c[(x, 1)] = "#FFFFFF"; c[(x, 2)] = "#E4E0D8"
+    c[(0, 1)] = c[(0, 2)] = c[(W - 1, 1)] = c[(W - 1, 2)] = "#16203B"
+    for x in range(2, W - 2, 3):
+        c[(x, 2)] = "#68DCAF"
+    l, r = 3, W - 4                                # tower legs, a little in from the deck's ends
+    for y in range(4, H):
+        c[(l, y)] = "#16203B"; c[(r, y)] = "#16203B"
+    span = r - l
+    y = 4
+    while y + span <= H:                           # X bracing
+        for k in range(span + 1):
+            c[(l + k, y + k)] = "#9AA3B8"; c[(r - k, y + k)] = "#9AA3B8"
+        for x in range(l, r + 1):
+            c[(x, y + span)] = "#16203B"
+        y += span
+    for x in range(l - 1, r + 2):                  # feet
+        c[(x, H - 1)] = "#16203B"
+    return _svg_px(c, W, H)
+
+
 def _blocks():
-    """(left, top, width, height, uri) of each stair block and the pad, in heading coordinates."""
+    """(left, top, width, height, uri) of each floating step and the launch tower, in heading coordinates."""
     out = []
     for x, ty in STEPS_XY:
         w, h = STEP_W // PX, round((BASE - ty) / PX)
-        out.append((x, BASE - h * PX - 2 * PX, (w + 2) * PX, (h + 2) * PX, _block_uri(w, h)))
+        top = BASE - h * PX - 2 * PX
+        out.append((x, top, (w + 2) * PX, 6 * PX, _step_uri(w)))
     x, x2, ty = PAD
     w, h = (x2 - x) // PX, round((BASE - ty) / PX)
-    out.append((x, BASE - h * PX - 2 * PX, (w + 2) * PX, (h + 2) * PX, _block_uri(w, h)))
+    top = BASE - h * PX - 2 * PX
+    out.append((x, top, (w + 2) * PX, (h + 2) * PX, _tower_uri(w, h + 2)))
     return out
 
 
