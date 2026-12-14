@@ -1361,6 +1361,92 @@ def map_flight(dy: float) -> tuple[str, float]:
     return paths[ss.flights % len(paths)]
 
 
+# The heading's first line, one span per letter so the astronaut can squash the one he lands on.
+LETTERS = "".join(f'<span class="ch c{i}">{c}</span>' if c != " " else " " for i, c in enumerate("Launch your first")) + "<br>"
+
+
+# --------------------------------------------------------------------------- #
+# Overview: the astronaut hops across the heading like Pixar's lamp, squashing each
+# letter he lands on, then jumps into his rocket and flies off into the background.
+# Letter centres and tops were measured from the rendered 62px heading.
+# --------------------------------------------------------------------------- #
+HOP_T = 13.0                                   # seconds for one full loop
+HOPS = [(0, 15, 9), (2, 81, 22), (5, 185, 9), (8, 264, 21), (10, 327, 22),
+        (12, 357, 9), (14, 392, 22), (16, 443, 14)]   # (letter index, centre x, ink top)
+ROCKET_X, ROCKET_TOP = 498, -2                 # parked rocket after "first"
+BW = 49                                        # astronaut sprite size
+
+
+def _hero_css() -> str:
+    pc = lambda t: f"{min(t / HOP_T * 100, 99.98):.3f}%"  # noqa: E731
+    up, down = "cubic-bezier(.2,.7,.4,1)", "cubic-bezier(.6,0,.8,.4)"
+    pos = lambda x, y: (x - BW / 2, y - BW + 2)  # noqa: E731  feet on the letter
+    k = []
+
+    def at(t, x, y, sx=1, sy=1, op=1, ease=None):
+        X, Y = pos(x, y)
+        e = f"animation-timing-function:{ease};" if ease else ""
+        k.append(f"{pc(t)}{{transform:translate({X:.0f}px,{Y:.0f}px) scale({sx},{sy});opacity:{op};{e}}}")
+
+    _, x0, y0 = HOPS[0]
+    k.append(f"0%{{transform:translate({x0 - BW / 2:.0f}px,-260px);opacity:0;animation-timing-function:{down}}}")
+    at(.05, x0, -200, op=1, ease=down)
+    at(.55, x0, y0, 1.18, .8)
+    at(.78, x0, y0)
+    landings = [(0, .55)]
+    for n in range(1, len(HOPS)):
+        st0 = 1 + (n - 1) * 1.0
+        (_, xa, ya), (_, xb, yb) = HOPS[n - 1], HOPS[n]
+        at(st0, xa, ya)
+        at(st0 + .1, xa, ya, 1.12, .84)
+        at(st0 + .18, xa, ya, .92, 1.1, ease=up)
+        at(st0 + .38, (xa + xb) / 2, min(ya, yb) - 38, ease=down)
+        at(st0 + .58, xb, yb, 1.18, .8)
+        at(st0 + .76, xb, yb)
+        landings.append((n, st0 + .58))
+    # into the rocket
+    _, xl, yl = HOPS[-1]
+    at(8.4, xl, yl)
+    at(8.5, xl, yl, 1.12, .84)
+    at(8.58, xl, yl, .92, 1.1, ease=up)
+    at(8.8, (xl + ROCKET_X) / 2, yl - 52, ease=down)
+    at(9.0, ROCKET_X, ROCKET_TOP + 36, .45, .45, op=0)
+    at(HOP_T - .01, ROCKET_X, ROCKET_TOP + 36, .45, .45, op=0)
+    buddy = "@keyframes hb{" + "".join(k) + "}"
+
+    letters = []
+    for n, t in landings:
+        i = HOPS[n][0]
+        letters.append(
+            f".hero .ch.c{i}{{animation:ch{i} {HOP_T}s linear infinite}}"
+            f"@keyframes ch{i}{{0%,{pc(t - .02)}{{transform:none}}"
+            f"{pc(t + .02)}{{transform:scale(1.08,.8)}}{pc(t + .2)}{{transform:scale(.97,1.06)}}"
+            f"{pc(t + .34)},100%{{transform:none}}}}")
+    rocket = ("@keyframes hr{"
+              f"0%,{pc(7.5)}{{transform:translateY(34px) scale(.7);opacity:0}}"
+              f"{pc(7.95)}{{transform:translateY(-4px) scale(1);opacity:1;animation-timing-function:ease-out}}"
+              f"{pc(8.15)}{{transform:translateY(0) scale(1);opacity:1}}"
+              f"{pc(9.05)}{{transform:translateY(0) rotate(0);opacity:1}}"
+              f"{pc(9.15)}{{transform:translateY(1px) rotate(-4deg)}}{pc(9.25)}{{transform:translateY(0) rotate(4deg)}}"
+              f"{pc(9.35)}{{transform:translateY(1px) rotate(-3deg)}}"
+              f"{pc(9.5)}{{transform:translateY(-6px) rotate(0) scale(1);opacity:1;filter:blur(0);"
+              f"animation-timing-function:cubic-bezier(.5,0,.75,.3)}}"
+              f"{pc(11.4)}{{transform:translate(240px,-330px) rotate(38deg) scale(.16);opacity:0;filter:blur(1.5px)}}"
+              f"100%{{transform:translate(240px,-330px) rotate(38deg) scale(.16);opacity:0}}}}")
+    return (".hero h1{position:relative}"
+            ".hero .ch{display:inline-block;transform-origin:50% 88%}"
+            f".hero .hb{{position:absolute;left:0;top:0;width:{BW}px;height:{BW}px;z-index:3;pointer-events:none;"
+            f"transform-origin:50% 100%;image-rendering:pixelated;animation:hb {HOP_T}s linear infinite}}"
+            f".hero .hb img{{width:{BW}px;height:{BW}px;image-rendering:pixelated;display:block}}"
+            f".hero .hr{{position:absolute;left:{ROCKET_X - 17}px;top:{ROCKET_TOP}px;width:34px;height:56px;"
+            f"background-size:100% 100%;z-index:2;pointer-events:none;transform-origin:50% 80%;"
+            f"animation:hr {HOP_T}s linear infinite}}"
+            + buddy + rocket + "".join(letters))
+
+
+HERO_CSS = _hero_css()
+
+
 def map_html() -> str:
     """The start page: hero on the left, the launch path on the right."""
     here_y = NODE_Y[ss.step]
@@ -1417,7 +1503,9 @@ def map_html() -> str:
             f'<div class="trail" style="background-image:url(&quot;{trail}&quot;)"></div>'
             f'{stars}<div class="goal" style="left:{TRAIL_X}px;top:{TOP_Y - 28}px">Your page, live</div>'
             f'<div class="hero">'
-            f'<h1>Launch your first <span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'
+            f'<h1><div class="hb"><img src="{sprite_uri("guy")}" alt=""></div>'
+            f'<div class="hr" style="background-image:url(&quot;{svg_uri(ROCKET_SVG)}&quot;)"></div>'
+            f'{LETTERS}<span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'
             f'<p>Seven short missions, from something that annoys you to a page you can show people. '
             f'Click a stop to begin.</p>'
             f'<div class="meta"><b>{done}</b> of {len(STEPS)} missions done'
@@ -1459,21 +1547,6 @@ with st.container(horizontal=True, vertical_alignment="center", key="top"):
         st.button("Overview", key="nav_map", on_click=to_map)
         st.button("Exercises", key="nav_card", on_click=jump, args=(ss.step,))
 
-if ss.view == "map":
-    with st.container(key="map"):
-        st.html(map_html())
-        for i, s_ in enumerate(STEPS):
-            st.button(s_["name"], key=f"stop{i}", on_click=jump, args=(i,))
-    if ss.fly_from is not None:
-        # Let the flight play out on screen, then zoom into the exercise.
-        ss.fly_from = None
-        ss.flights += 1
-        time.sleep(ss.get("map_fly_secs", FLY_S) + 0.35)
-        ss.view = "card"
-        st.rerun()
-    st.stop()
-
-
 st.html("""<style>
 /* conversation */
 .log { display:flex; flex-direction:column-reverse; overflow-y:auto; scrollbar-width:none; padding:2px 2px 6px;
@@ -1489,10 +1562,10 @@ st.html("""<style>
 /* answer box with the buddy on top */
 .st-key-ask { position:relative; overflow:visible !important; padding-top:44px; gap:0 !important; }
 .st-key-ask [data-testid="stElementContainer"]:has(.buddy) { position:static; height:0; margin:0; }
-.buddy { position:absolute; top:-6px; left:22px; width:40px; height:48px; z-index:6; pointer-events:none; }
-.buddy img { position:absolute; left:0; bottom:0; width:40px; height:48px; image-rendering:pixelated;
+.buddy { position:absolute; top:-6px; left:18px; width:49px; height:49px; z-index:6; pointer-events:none; }
+.buddy img { position:absolute; left:0; bottom:0; width:49px; height:49px; image-rendering:pixelated;
   animation: hop 1.1s cubic-bezier(.3,0,.4,1) infinite; transform-origin:50% 100%; }
-.buddy .shade { position:absolute; left:5px; bottom:-3px; width:30px; height:5px; border-radius:50%;
+.buddy .shade { position:absolute; left:10px; bottom:-3px; width:30px; height:5px; border-radius:50%;
   background:rgba(22,32,59,.18); animation: shade 1.1s cubic-bezier(.3,0,.4,1) infinite; }
 @keyframes hop {
   0%   { transform:translateY(0) scale(1.08,.9); }
@@ -1529,7 +1602,25 @@ st.html("""<style>
   border-radius:14px; padding:12px 16px; max-height:170px; overflow:auto; }
 .brief mark { background:rgba(104,220,175,.35); color:#16203B; border-radius:4px; padding:0 2px; }
 .tile.mini { max-height:180px; overflow:hidden; }
+
 </style>""")
+
+st.html(f"<style>{HERO_CSS}</style>")
+if ss.view == "map":
+    with st.container(key="map"):
+        st.html(map_html())
+        for i, s_ in enumerate(STEPS):
+            st.button(s_["name"], key=f"stop{i}", on_click=jump, args=(i,))
+    if ss.fly_from is not None:
+        # Let the flight play out on screen, then zoom into the exercise.
+        ss.fly_from = None
+        ss.flights += 1
+        time.sleep(ss.get("map_fly_secs", FLY_S) + 0.35)
+        ss.view = "card"
+        st.rerun()
+    st.stop()
+
+
 
 _, left, right = st.columns([1.3, 4.4, 1.3], gap="medium")
 step = STEPS[ss.step]

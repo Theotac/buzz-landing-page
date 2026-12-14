@@ -110,7 +110,20 @@ def sprite_uri(name: str) -> str:
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
 
 
-# The chat buddy: a little pixel kid in a mint cap who hops on the answer box.
-GUY = ["..kkkkk...", ".kgggggk..", ".kgggggkkk", ".kssssssk.", ".kskssksk.", ".kssssssk.",
-       ".ksskkssk.", "..kkkkkk..", ".kbbbbbbk.", "kkbbbbbbkk", "..kbbbbk..", "..kk..kk.."]
+# The chat buddy: a little astronaut in LearnEAI's colours (navy outline, white suit, mint visor)
+# who hops on the answer box.
+GUY = ["....kkkk....",
+       "..kkwwwwkk..",
+       ".kwwwwwwwwk.",
+       ".kwkkkkkkwk.",
+       "kwkggggwgkwk",
+       "kwkgggggGkwk",
+       "kwkGgggGGkwk",
+       ".kwkkkkkkwk.",
+       "..kwwwwwwk..",
+       ".kkwwggwwkk.",
+       "kwkwwGGwwkwk",
+       "kkkwwwwwwkkk",
+       "..kwwkkwwk..",
+       "..kkk..kkk.."]
 SPRITES["guy"] = GUY
