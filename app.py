@@ -891,8 +891,6 @@ def practice() -> None:
     elif taps:
         last = items[taps[-1]]
         st.html(f'<div class="fb {"ok" if last[2] else "no"}">{html.escape(last[3])}</div>')
-    else:
-        st.html('<div class="fb idle">Tap to answer.</div>')
 
 
 def step_spark() -> None:
@@ -1174,9 +1172,6 @@ with left:
         # A fresh pane per step (and direction) so its slide-in plays on every change.
         ph = phase(ss.step)
         with st.container(key=f"pane{ss.step}{ph}{ss.dir}"):
-            if ss.step in QUIZ:
-                st.html(f'<div class="phases"><span class="{"on" if ph == "p" else "done"}">Practice</span>'
-                        f'<i></i><span class="{"on" if ph == "a" else ""}">Your turn</span></div>')
             if ph == "p":
                 st.html(f'<div class="title">{QUIZ[ss.step]["title"]}</div>')
                 practice()
@@ -1189,7 +1184,7 @@ with left:
             if ss.step > 0:
                 st.button("Back", on_click=go, args=(-1,), key="back")
             if phase(ss.step) == "p":
-                st.button("Your turn  →", type="primary", on_click=go, args=(1,), key="next",
+                st.button("Continue", type="primary", on_click=go, args=(1,), key="next",
                           disabled=not solved(ss.step))
             elif ss.step < len(STEPS) - 1:
                 st.button("Continue", type="primary", on_click=go, args=(1,), key="next")
