@@ -2243,8 +2243,9 @@ def intro_html() -> str:
             f'<i class="tear"><i class="bhole"><i class="disk"></i><i class="core"></i></i><b>✦</b><b>✦</b><b>✦</b></i>'
             f'<i class="dof"></i>'
             f'<span class="bzi"><img src="{sprite_uri("guy20")}" alt=""><img class="sal" src="{sprite_uri("salute20")}" alt=""></span>'
-            f'<span class="hello"><span class="m1"><b>Hello there!</b>My name is Buzz and I will be your tour guide '
-            f'today.</span><span class="m2"><b>Let\'s get started with Mission 1.</b></span></span></span>')
+            f'<span class="hello"><span class="bub"><span class="m1"><span class="hi">Hello there!</span> My name is Buzz '
+            f'and I will be your tour guide today.</span><span class="m2">Let\'s get started with '
+            f'<span class="mm">Mission 1</span>.</span></span><i class="tail"></i></span></span>')
 
 
 INTRO_CSS = f"""
@@ -2343,24 +2344,22 @@ body:has(.hero.intro) .st-key-banner, body:has(.hero.intro) .st-key-top {{ anima
   89.2% {{ transform:translate(60px,-6px) scale(.9,1.12); opacity:1; }}
   95.0% {{ transform:translate(-40px,-340px) scale(1) rotate(-12deg); opacity:1; }}   /* ...and leaps up out of frame */
   97.1%,100.0% {{ transform:translate(-60px,-400px) scale(1); opacity:0; }} }}
-.hero .rift .hello {{ position:absolute; left:190px; top:-150px; width:max-content; max-width:330px; padding:13px 16px 14px; border-radius:0;
-  background:#fff; color:#16203B; font-size:15px; line-height:1.4; letter-spacing:-.005em;
-  /* a pixel box: a 3px navy frame with notched corners, and a hard pixel drop shadow */
-  box-shadow:0 -3px 0 0 #16203B, 0 3px 0 0 #16203B, -3px 0 0 0 #16203B, 3px 0 0 0 #16203B,
-    0 9px 0 0 rgba(22,32,59,.14), 6px 6px 0 0 rgba(22,32,59,.14);
-  transform-origin:0% 100%;
-  opacity:0; animation:hello {INTRO_T}s cubic-bezier(.3,1.4,.5,1) forwards; white-space:normal; }}
-.hero .rift .hello {{ display:grid; }}
+/* a pixel speech bubble: stepped round corners and a stepped tail, one navy pixel outline around both */
+.hero .rift .hello {{ position:absolute; left:158px; bottom:84px; transform-origin:0% 100%; white-space:normal;
+  filter:drop-shadow(3px 0 0 #16203B) drop-shadow(-3px 0 0 #16203B) drop-shadow(0 3px 0 #16203B) drop-shadow(0 -3px 0 #16203B)
+    drop-shadow(0 10px 16px rgba(22,32,59,.18));
+  opacity:0; animation:hello {INTRO_T}s cubic-bezier(.3,1.4,.5,1) forwards; }}
+.hero .rift .hello .bub {{ display:grid; background:#fff; color:#16203B; padding:14px 18px 15px;
+  font-size:16px; line-height:1.45; letter-spacing:-.005em; clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px),0 6px,3px 6px,3px 3px,6px 3px); }}
+.hero .rift .hello .tail {{ position:absolute; left:16px; bottom:-18px; width:21px; height:21px; background:#fff;
+  clip-path:polygon(0 0,21px 0,21px 3px,18px 3px,18px 6px,15px 6px,15px 9px,12px 9px,12px 12px,9px 12px,9px 15px,6px 15px,6px 18px,3px 18px,3px 21px,0 21px); }}
 .hero .rift .hello .m1, .hero .rift .hello .m2 {{ grid-area:1/1; }}
-.hero .rift .hello .m2 {{ align-self:center; white-space:nowrap; }}
-.hero .rift .hello .m1 {{ width:250px; animation:m1 {INTRO_T}s ease forwards; }}
-.hero .rift .hello .m2 {{ opacity:0; animation:m2 {INTRO_T}s ease forwards; }}
+.hero .rift .hello .m1 {{ width:258px; animation:m1 {INTRO_T}s ease forwards; }}
+.hero .rift .hello .m2 {{ align-self:center; white-space:nowrap; opacity:0; animation:m2 {INTRO_T}s ease forwards; }}
 @keyframes m1 {{ 0%,57% {{ opacity:1; transform:none; }} 60%,100% {{ opacity:0; transform:translateY(-6px); }} }}
 @keyframes m2 {{ 0%,59% {{ opacity:0; transform:translateY(6px); }} 62%,100% {{ opacity:1; transform:none; }} }}
-.hero .rift .hello b {{ display:block; font-size:19px; font-weight:800; margin-bottom:3px; letter-spacing:-.02em; }}
-.hero .rift .hello::after {{ content:""; position:absolute; left:-15px; bottom:12px; width:15px; height:15px;
-  background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M4 0h1v5H0V4h1V3h1V2h1V1h1z' fill='%2316203B'/%3E%3Cpath d='M4 1h1v3H1V3h1V2h1V1h1z' fill='%23fff'/%3E%3C/svg%3E");
-  background-size:100% 100%; image-rendering:pixelated; }}
+.hero .rift .hello .hi {{ font-weight:800; }}
+.hero .rift .hello .mm {{ font-weight:700; color:#227E65; background:rgba(104,220,175,.22); padding:0 4px; }}
 @keyframes hello {{ 0.0%,31.5% {{ opacity:0; transform:scale(.4) translateY(10px); }} 35.1% {{ opacity:1; transform:none; }}
   82.8% {{ opacity:1; transform:none; }} 86.4%,100.0% {{ opacity:0; transform:scale(.85) translateY(6px); }} }}
 """
