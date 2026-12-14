@@ -2960,8 +2960,7 @@ def map_html() -> str:
             + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 31)) +
             f'{LETTERS}<span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'
             f'<p>Build your own landing page in 7 missions, with Buzz as your <span class="gd">guide.{intro_html() if intro else ""}</span></p>'
-            f'<div class="meta"><b>{done}</b> of {len(STEPS)} missions done'
-            f'<div class="meter"><i style="width:{pct}%"></i></div></div></div>'
+            '</div>'
             f'{stops}'
             f'<div class="mra" style="left:{TRAIL_X}px;top:{here_y}px">{ftrail}'
             f'<div class="rocket{fly_cls}" style="{fly_var}'
