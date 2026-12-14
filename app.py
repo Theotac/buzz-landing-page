@@ -1432,9 +1432,12 @@ HOP_T = 90.0                    # one full loop: the launch in the first ~15s, t
 BW = 72                         # astronaut sprite box (24x24 pixels of 3px); his feet are 6px above its bottom
 SLOW = 1.3                      # he cruises: every hop takes this much longer than a snappy one
 LAD_X, LAD_Y0, LAD_Y1 = 470, 14, 292      # a long ladder, straight down beside the 't' of 'first', past the text
-MOON_S, MOON_TOP = 90, 336                # the pixel moon hanging on its string below it
-MOON_L = LAD_X - 37                       # the string is tied to the moon's upper horn
-SEAT = (MOON_L + 62, MOON_TOP + 60)       # where he sits, in the moon's hollow
+from pixel_art import MOON_HORN, MOON_SEAT
+MOON_S = 108                              # the DreamWorks-style pixel moon hanging on its string below the ladder
+MOON_L = LAD_X - MOON_HORN[0] * 3 - 1     # the string is tied to the tip of its upper horn
+MOON_TOP = LAD_Y1 + 46 - MOON_HORN[1] * 3
+HORN_Y = MOON_TOP + MOON_HORN[1] * 3
+SEAT = (MOON_L + MOON_SEAT[0] * 3 + 1, MOON_TOP + MOON_SEAT[1] * 3)   # where he sits, low in the curve
 # letters he can stand on, in "Launch your first": centre x -> (letter index, top of the letter)
 SPOT = {15: (0, 9), 81: (2, 22), 185: (5, 9), 264: (8, 21), 327: (10, 22), 357: (12, 9), 392: (14, 22),
         417: (15, 21), 443: (16, 14)}
@@ -1499,7 +1502,7 @@ def _hero_css() -> str:
         lands.append((x, t + .55))
         return t + .78
 
-    hangs, sits, lad_ev, rope_ev, fish_ev = [], [], [], [], []
+    hangs, sits, lad_ev, rope_ev, fish_ev, moon_land = [], [], [], [], [], []
 
     def ladder_trip(t):
         """From the 't' down a long ladder, then down a string onto a little pixel moon, where he sits and fishes
@@ -1518,13 +1521,16 @@ def _hero_css() -> str:
         t_r = t + .2                                             # the string and moon drop down
         t += 1.6
         hx = LAD_X - 15                                          # his mitten on the string
-        at(t + .35, hx, LAD_Y1 + 26, .62, .62, ease=up)           # grab the string...
-        hangs.append((t + .2, t + 3.4))
-        at(t + 3.0, hx, MOON_TOP + 8, .62, .62)                    # ...slide down...
+        at(t + .3, hx, LAD_Y1 + 26, .62, .62, ease=down)          # grab the string...
+        hangs.append((t + .2, t + 1.75))
+        at(t + 1.6, hx, HORN_Y - 2, .62, .62, ease="cubic-bezier(.4,0,.6,1)")   # ...zip down it...
         sx, sy = SEAT
-        at(t + 3.25, (hx + sx) / 2, MOON_TOP + 20, .56, .56, ease=down)
-        at(t + 3.5, sx, sy, .56, .56)                              # ...and drop into the moon
-        t += 3.5
+        at(t + 1.75, hx - 2, HORN_Y - 6, .58, .62, ease=down)      # ...let go...
+        at(t + 2.2, sx, sy, .66, .46)                              # ...drop into the moon with a squash
+        at(t + 2.35, sx, sy - 4, .54, .6, ease="ease-out")
+        at(t + 2.55, sx, sy, .56, .56)
+        moon_land.append(t + 2.2)
+        t += 2.6
         t_sit = t
         for k_ in range(6):                                      # chill: a slow sway
             at(t + 1.0, sx, sy, .56, .56, rot=4, ease="ease-in-out")
@@ -1534,11 +1540,11 @@ def _hero_css() -> str:
         sits.append((t_sit, t + .5))
         fish_ev.append((t_sit + .8, t - .4))
         t += .5
-        at(t + .3, hx, MOON_TOP + 8, .62, .62, ease=up)            # back up the string
-        hangs.append((t + .1, t + 3.2))
-        at(t + 3.0, hx, LAD_Y1 + 26, .62, .62)
-        at(t + 3.3, LAD_X, LAD_Y1)
-        t += 3.3
+        at(t + .35, hx, HORN_Y - 2, .62, .62, ease=up)            # hop up and climb back up the string
+        hangs.append((t + .3, t + 2.3))
+        at(t + 2.1, hx, LAD_Y1 + 26, .62, .62)
+        at(t + 2.4, LAD_X, LAD_Y1)
+        t += 2.4
         rope_ev.append((t_r, t + .3))
         for i in range(n - 1, -1, -1):                           # and up the ladder
             ya, yb = LAD_Y0 + (LAD_Y1 - LAD_Y0) * (i + 1) / n, LAD_Y0 + (LAD_Y1 - LAD_Y0) * i / n
@@ -1615,18 +1621,12 @@ def _hero_css() -> str:
             fr.append(f"{pc(a_ - .01)}{{opacity:0}}{pc(a_)}{{opacity:1}}{pc(b_)}{{opacity:1}}{pc(b_ + .01)}{{opacity:0}}")
         fr.append("100%{opacity:0}")
         return f"@keyframes {name}{{" + "".join(fr) + "}"
-    wa, wb = [], []
-    for a_, b_ in waves:                    # the mitten tips back and forth while he waves
-        tt, flip = a_, 0
-        while tt < b_ - .01:
-            (wa if flip == 0 else wb).append((tt, min(b_, tt + .26)))
-            tt += .28; flip ^= 1
     still, prev = [], 0
     for a_, b_ in sorted(waves + hangs + sits):
         still.append((prev, a_ - .01))
         prev = b_ + .01
     still.append((prev, HOP_T))
-    poses = show("p0", still) + show("p1", wa + hangs) + show("p2", sits) + show("p3", wb)
+    poses = show("p0", still) + show("p1", waves) + show("p2", sits) + show("p3", hangs)   # p1: a crisp salute
 
     # the telescope: out of his backpack in a spinning arc, lands on its tripod beside him, back in later
     ts_k = ["0%{opacity:0;transform:translate(0,0) rotate(0) scale(.3)}"]
@@ -1688,6 +1688,9 @@ def _hero_css() -> str:
     for a_, b_ in rope_ev:
         rope_k += [f"{pc(a_)}{{clip-path:inset(0 0 100% 0)}}", f"{pc(a_ + 1.2)}{{clip-path:inset(0 0 0 0)}}",
                    f"{pc(b_)}{{clip-path:inset(0 0 0 0)}}", f"{pc(b_ + .6)}{{clip-path:inset(0 0 100% 0)}}"]
+    for tl in moon_land:
+        rope_k += [f"{pc(tl - .01)}{{transform:translateY(0)}}", f"{pc(tl + .12)}{{transform:translateY(6px)}}",
+                   f"{pc(tl + .4)}{{transform:translateY(-2px)}}", f"{pc(tl + .6)}{{transform:translateY(0)}}"]
     rope_k.append("100%{clip-path:inset(0 0 100% 0)}")
     trip_css = ("@keyframes lad{" + "".join(lad_k) + "}@keyframes rope{" + "".join(rope_k) + "}"
                 + spans("fish", fish_ev, on=.8, off=.4)
@@ -1859,11 +1862,28 @@ def _blocks():
         out.append((x, BASE - h * PX - 2 * PX, (w + 2) * PX, (h + 2) * PX, _block_uri(w, h)))
     x, x2, ty = PAD
     w, h = (x2 - x) // PX, round((BASE - ty) / PX)
-    out.append((x, BASE - h * PX - 2 * PX, (w + 2) * PX, (h + 2) * PX, _block_uri(w, h, mint_top=True)))
+    out.append((x, BASE - h * PX - 2 * PX, (w + 2) * PX, (h + 2) * PX, _block_uri(w, h)))
     return out
 
 
 BLOCKS = None
+
+
+def fish_html() -> str:
+    """His fishing rod, DreamWorks-style: up and over the back of the moon, the line hanging down outside it."""
+    import math
+    sx, sy = SEAT
+    hx_, hy_ = sx - 8, sy - 16                         # his hands
+    tx, ty = MOON_L - 4, MOON_TOP + 18                  # rod tip, just past the moon's back
+    ln = math.hypot(tx - hx_, ty - hy_)
+    ang = math.degrees(math.atan2(ty - hy_, tx - hx_))
+    drop = sy + 70 - ty
+    return (f'<i class="fish" style="position:absolute;left:0;top:0;z-index:6;pointer-events:none;opacity:0">'
+            f'<i style="position:absolute;left:{hx_}px;top:{hy_}px;width:{ln:.0f}px;height:1.4px;background:rgba(22,32,59,.85);'
+            f'transform:rotate({ang:.1f}deg);transform-origin:0 50%;border-radius:2px"></i>'
+            f'<i style="position:absolute;left:{tx}px;top:{ty}px;width:1px;height:{drop}px;background:rgba(22,32,59,.55)"></i>'
+            f'<b class="bob" style="position:absolute;left:{tx - 6}px;top:{ty + drop - 8}px;font-size:13px;color:#2FD9A8;'
+            f'text-shadow:0 0 3px rgba(47,217,168,.6);font-weight:400">✦</b></i>')
 
 
 def ladder_html() -> str:
@@ -1871,11 +1891,11 @@ def ladder_html() -> str:
     h = LAD_Y1 - LAD_Y0 + 10
     rungs = "".join(f"<line x1='4' y1='{y}' x2='20' y2='{y}'/>" for y in range(12, h - 4, 15))
     lad = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 {h}' width='24' height='{h}'>"
-           f"<g stroke='#A0673C' stroke-width='2.4' stroke-linecap='round'>{rungs}</g>"
-           f"<g stroke='#7A4A26' stroke-width='3' stroke-linecap='round'><line x1='4' y1='2' x2='4' y2='{h - 2}'/>"
+           f"<g stroke='#16203B' stroke-width='2.2' stroke-linecap='round'>{rungs}</g>"
+           f"<g stroke='#16203B' stroke-width='2.8' stroke-linecap='round'><line x1='4' y1='2' x2='4' y2='{h - 2}'/>"
            f"<line x1='20' y1='2' x2='20' y2='{h - 2}'/></g>"
-           f"<path d='M4 2 Q4 -4 9 -4' stroke='#7A4A26' stroke-width='2.4' fill='none'/></svg>")
-    sl = MOON_TOP - LAD_Y1 + 6
+           f"</svg>")
+    sl = HORN_Y - LAD_Y1 + 6
     string = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 {sl}' width='12' height='{sl}'>"
               f"<path d='M6 0 C4.6 {sl * .3:.0f} 7.4 {sl * .6:.0f} 6 {sl}' stroke='#8A5A30' stroke-width='1.6' "
               f"fill='none' stroke-linecap='round'/>"
@@ -1891,13 +1911,7 @@ def ladder_html() -> str:
             f'<img src="{u(string)}" alt="" style="display:block;width:12px;height:{sl}px;margin-left:{LAD_X - MOON_L - 6}px">'
             f'<img src="{sprite_uri("moon")}" alt="" style="display:block;width:{MOON_S}px;height:{MOON_S}px;'
             f'margin-top:-4px;image-rendering:pixelated"></div>'
-            f'<i class="fish" style="position:absolute;left:{sx + 10}px;top:{sy - 16}px;width:30px;height:70px;'
-            f'z-index:6;pointer-events:none;opacity:0">'
-            f'<i style="position:absolute;left:0;top:0;width:26px;height:2px;background:#7A4A26;transform:rotate(-34deg);'
-            f'transform-origin:0 50%"></i>'
-            f'<i class="line" style="position:absolute;left:21px;top:-14px;width:1px;height:74px;background:rgba(22,32,59,.5)"></i>'
-            f'<b class="bob" style="position:absolute;left:15px;top:58px;font-size:13px;color:#2FD9A8;'
-            f'text-shadow:0 0 3px rgba(47,217,168,.6);font-weight:400">✦</b></i>')
+            + fish_html())
 
 
 def stairs_html() -> str:
@@ -2050,8 +2064,8 @@ def map_html() -> str:
             f'{stars}<div class="goal" style="left:{TRAIL_X}px;top:{TOP_Y - 28}px">Your page, live</div>'
             f'<div class="hero">'
             f'<h1>{stairs_html()}'
-            f'<div class="hb"><img class="p0" src="{sprite_uri("guy20")}" alt=""><img class="p1" src="{sprite_uri("wave20a")}" alt="">'
-            f'<img class="p2" src="{sprite_uri("sit20")}" alt=""><img class="p3" src="{sprite_uri("wave20b")}" alt=""></div>'
+            f'<div class="hb"><img class="p0" src="{sprite_uri("guy20")}" alt=""><img class="p1" src="{sprite_uri("salute20")}" alt="">'
+            f'<img class="p2" src="{sprite_uri("sit20")}" alt=""><img class="p3" src="{sprite_uri("hang20")}" alt=""></div>'
             f'{ladder_html()}'
             f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
@@ -2194,7 +2208,7 @@ st.html("""<style>
   width:26px !important; height:26px !important; min-width:26px; margin:3px; }
 .st-key-phone [data-testid="stChatInputSubmitButton"]:disabled { background:#D1D1D6 !important; }
 .st-key-card [data-testid="stColumn"] .title { font-size:36px !important; line-height:1.08 !important; }
-.sofar { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#8A857C; margin:2px 0 -4px; }
+.sofar { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#8A857C; margin:6px 0 8px; }
 .tile.draft { max-height:300px; overflow:hidden; }
 .st-key-card [data-testid="stColumn"] .brief { max-height:380px !important; overflow-y:auto; scrollbar-width:none; }
 

@@ -272,30 +272,60 @@ def _ladder(cells_w, cells_h, x0, y0, x1, y1):
     return ["".join(r) for r in g]
 
 
-def _moon(n=30):
-    """A pixel crescent moon (n x n), opening to the upper right, with a navy outline and soft shading."""
+def _moon(n=36):
+    """A pixel crescent moon like the DreamWorks one: a big 'C' opening to the right, navy outline, soft shading.
+    Also returns where the string ties on (its upper horn) and where someone would sit (low in the curve)."""
     import math
     cx, cy, R = n / 2 - .5, n / 2 - .5, n / 2 - 1.2
-    ix, iy, r = cx + n * .2, cy - n * .2, R * .82
+    ix, iy, r = cx + n * .3, cy - n * .04, R * .8
     inside = lambda x, y: math.hypot(x - cx, y - cy) <= R and math.hypot(x - ix, y - iy) > r  # noqa: E731
     g = [["."] * n for _ in range(n)]
     for y in range(n):
         for x in range(n):
             if inside(x, y):
-                # light from the upper left: cream, warmer towards the lower right
-                d = (x - cx) * .5 + (y - cy) * .8
-                g[y][x] = "m" if d < 2 else "M"
+                d = (x - cx) * .45 + (y - cy) * .8      # lit from the upper left
+                g[y][x] = "m" if d < 3 else "M"
     out = [r_[:] for r_ in g]
     for y in range(n):
         for x in range(n):
             if g[y][x] != "." and any(not (0 <= y + dy < n and 0 <= x + dx < n) or g[y + dy][x + dx] == "."
                                       for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                 out[y][x] = "k"
-    for x_, y_ in ((7, 13), (8, 13), (7, 14), (11, 20), (12, 20)):    # a couple of craters
+    for x_, y_ in ((6, 14), (7, 14), (6, 15), (9, 22), (10, 22), (5, 20)):    # a few craters
         if out[y_][x_] in "mM":
             out[y_][x_] = "c"
-    return ["".join(r_) for r_ in out]
+    rows = ["".join(r_) for r_ in out]
+    top = max(((y, x) for y in range(5) for x in range(n) if rows[y][x] != "."), key=lambda p_: p_[1])  # upper horn tip
+    sx = round(ix - r * .55)                                    # low in the curve, a little left of its bottom
+    sy = min(y for y in range(n) if rows[y][sx] != "." and y > cy)
+    return rows, (top[1], top[0]), (sx, sy)
 
 
 PALETTE.update({"m": "#FFF3C4", "M": "#F7DF8E", "c": "#EBD9A0"})
-SPRITES["moon"] = _moon()
+SPRITES["moon"], MOON_HORN, MOON_SEAT = _moon()
+
+
+def _salute():
+    """Military salute: elbow out to the side, forearm angled up, a flat mitten at the brow of his helmet."""
+    g = [r[:] for r in _big_poses()["guy20"]]
+    for y, x in ((17, 16), (18, 16), (18, 17), (19, 16), (19, 17)):       # his own right arm leaves his side
+        g[y][x] = "."
+    g[18][15] = "k"; g[19][15] = "k"
+    white = {(9, 15), (9, 16), (9, 17), (9, 18), (10, 16), (10, 17), (10, 18),     # flat hand at the brow
+             (12, 19), (12, 20), (13, 20), (13, 21),                                # forearm, angled out
+             (14, 20), (14, 21), (15, 18), (15, 19), (15, 20),                      # the elbow
+             (16, 16), (16, 17), (16, 18)}                                          # upper arm to the shoulder
+    mint = {(11, 18), (11, 19)}                                                     # cuff at the wrist
+    for (y, x) in white | mint:
+        g[y][x] = "g" if (y, x) in mint else "w"
+    out = [r[:] for r in g]
+    for (y, x) in white | mint:
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            yy, xx = y + dy, x + dx
+            if g[yy][xx] == ".":
+                out[yy][xx] = "k"
+    g = out
+    return ["".join(r) for r in g]
+
+
+SPRITES["salute20"] = _salute()
