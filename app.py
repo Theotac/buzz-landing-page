@@ -1937,7 +1937,7 @@ LETTERS = "".join(f'<span class="ch c{i}">{c}</span>' if c != " " else " " for i
 # letter he lands on, then jumps into his rocket and flies off into the background.
 # Letter centres and tops were measured from the rendered 62px heading.
 # --------------------------------------------------------------------------- #
-HOP_T = 90.0                    # one full loop: the launch in the first ~15s, then he just hangs around
+HOP_T = 110.0                   # one full loop: the launch in the first ~15s, then he just hangs around
 BW = 72                         # astronaut sprite box (24x24 pixels of 3px); his feet are 6px above its bottom
 SLOW = 1.3                      # he cruises: every hop takes this much longer than a snappy one
 LAD_X, LAD_Y0, LAD_Y1 = 470, 14, 292      # a long ladder, straight down beside the 't' of 'first', past the text
@@ -2036,12 +2036,18 @@ def _hero_css() -> str:
             t += .5
         at(t + .4, LAD_X, LAD_Y1)
         t_r = t + .2                                             # the moon swings down on its string
-        t += 1.8
+        t += 1.6
+        # he grabs the string under the ladder and slides down it, hands over his head, back to us
+        sy_top, sy_low = LAD_Y1 + 14, HORN_Y - 22
+        backs.append((t, t + 2.1))
+        at(t + .3, LAD_X, sy_top)
+        at(t + 2.0, LAD_X, sy_low, ease="cubic-bezier(.45,0,.75,.6)")
+        t += 2.1
         sx, sy = SEAT
         tx_, ty_ = TIP
         S_ = .56
-        # he drops off the bottom of the ladder onto the moon...
-        at(t, LAD_X, LAD_Y1, .95, 1.05, ease=down)
+        # he lets go of the string and drops onto the moon...
+        at(t, LAD_X, sy_low, .95, 1.05, ease=down)
         at(t + .55, sx - 6, sy, .66 * S_ / .56, .44, ease="ease-out")
         moon_land.append(t + .55)
         at(t + .7, sx - 6, sy - 3, S_, S_)
@@ -2086,11 +2092,15 @@ def _hero_css() -> str:
         at(t + .5, ax, ay, S_, S_)
         t += .5
         sil_ev[-1] = (t_sit, t + .1)
-        # a big jump back up to the foot of the ladder
+        # a jump back up onto the string, then hand over hand up to the ladder
         at(t + .15, sx, sy, .62, .5)
         at(t + .3, sx, sy, .52, .66, ease=up)
-        at(t + .85, LAD_X, LAD_Y1, 1, 1)
+        at(t + .85, LAD_X, sy_low, 1, 1)
         t += .9
+        backs.append((t, t + 2.4))
+        for k_ in range(1, 7):
+            at(t + .4 * k_, LAD_X, sy_low + (LAD_Y1 - sy_low) * k_ / 6 + (2 if k_ % 2 else 0))
+        t += 2.4
         rope_ev.append((t_r, t + .3))
         for i in range(n - 1, -1, -1):                           # and up the ladder
             ya, yb = LAD_Y0 + (LAD_Y1 - LAD_Y0) * (i + 1) / n, LAD_Y0 + (LAD_Y1 - LAD_Y0) * i / n
@@ -2138,7 +2148,7 @@ def _hero_css() -> str:
     trips = 0
     while t < HOP_T - 4:
         r = rnd.random()
-        if (trips == 0 and t > t_gone + 16) or (trips == 1 and r < .12 and HOP_T - 34 > t > t_gone + 55):
+        if ((trips == 0 and t > t_gone + 16) or (trips == 1 and r < .12 and t > t_gone + 55)) and t + 46 < HOP_T - 3:
             if x != 443:
                 t = hop(t + .2, sp(x), sp(443), h=26); x = 443
             t = ladder_trip(t); trips += 1
