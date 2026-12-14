@@ -1489,6 +1489,7 @@ STEPS_XY = [(462, 8), (480, -6), (498, -20), (516, -34)]          # 3D stair tre
 STEP_W, DEP = 18, (8, -6)                                          # tread width, depth offset (towards top right)
 PAD = (534, 600, -48)                                              # launch pad block: from x, to x, top
 RK_S = 60                       # pixel rocket sprite box (20x20 pixels of 3px); body is 45px tall
+IMP = (700, -46)                 # where the shooting star hits, in heading coordinates (out in the star field)
 RK_X, RK_Y = 582, -67           # where the rocket stands (its base), up on its launch stand above the pad
 STAND_Y = -51                   # the pad's top surface
 FLY = [(0, 0), (0, -70), (100, -170), (300, -250)]   # flight: straight up off the pad, then away north-east
@@ -1713,6 +1714,7 @@ def _hero_css() -> str:
     # the telescope: out of his backpack in a spinning arc, lands on its tripod beside him, back in later
     ts_k = ["0%{opacity:0;transform:translate(0,0) rotate(0) scale(.3)}"]
     sh_k = ["0%{opacity:0}"]
+    impacts = []
     for t0, x in scopes_ev:
         y = SPOT[x][1]
         bx, by = x - 10 - 24, y - 30 - 24        # his back (telescope box is 48px, centred)
@@ -1735,15 +1737,43 @@ def _hero_css() -> str:
                  f"{pc(t0 + 7.0)}{{opacity:1;{tr((bx + fx) / 2, fy - 40, 220, .7)};animation-timing-function:{down}}}",
                  f"{pc(t0 + 7.3)}{{opacity:0;{tr(bx, by, 0, .3)}}}"]
         # the shooting star: streaks across the sky where the telescope points, just after he leans in
-        ss_ = t0 + 2.6
-        sx0, sy0, sx1, sy1 = x + 120, -175, x + 320, -102
-        sh_k += [f"{pc(ss_ - .01)}{{opacity:0;transform:translate({sx0}px,{sy0}px) rotate(20deg) scaleX(.2)}}",
-                 f"{pc(ss_ + .35)}{{opacity:1;transform:translate({sx0 + 40}px,{sy0 + 15}px) rotate(20deg) scaleX(1)}}",
-                 f"{pc(ss_ + 2.0)}{{opacity:1;transform:translate({sx1 - 40}px,{sy1 - 15}px) rotate(20deg) scaleX(1)}}",
-                 f"{pc(ss_ + 2.6)}{{opacity:0;transform:translate({sx1}px,{sy1}px) rotate(20deg) scaleX(.3)}}"]
+        # the shooting star: drifts across the sky where the telescope points and slams into the star field
+        ss_ = t0 + 2.4
+        sx0, sy0 = x + 110, -185
+        sx1, sy1 = IMP[0] - 110, IMP[1]                  # the streak's head (its right end) hits IMP
+        import math as _m
+        ang = _m.degrees(_m.atan2(sy1 - sy0, sx1 - sx0))
+        def at_(u):
+            return sx0 + (sx1 - sx0) * u, sy0 + (sy1 - sy0) * u
+        a1, a2 = at_(.12), at_(.85)
+        sh_k += [f"{pc(ss_ - .01)}{{opacity:0;transform:translate({sx0:.0f}px,{sy0:.0f}px) rotate({ang:.1f}deg) scaleX(.2)}}",
+                 f"{pc(ss_ + .6)}{{opacity:1;transform:translate({a1[0]:.0f}px,{a1[1]:.0f}px) rotate({ang:.1f}deg) scaleX(1)}}",
+                 f"{pc(ss_ + 2.9)}{{opacity:1;transform:translate({a2[0]:.0f}px,{a2[1]:.0f}px) rotate({ang:.1f}deg) scaleX(1)}}",
+                 f"{pc(ss_ + 3.4)}{{opacity:1;transform:translate({sx1:.0f}px,{sy1:.0f}px) rotate({ang:.1f}deg) scaleX(.25)}}",
+                 f"{pc(ss_ + 3.45)}{{opacity:0;transform:translate({sx1:.0f}px,{sy1:.0f}px) rotate({ang:.1f}deg) scaleX(.1)}}"]
+        impacts.append(ss_ + 3.4)
     ts_k.append("100%{opacity:0;transform:translate(0,0) rotate(0) scale(.3)}")
     sh_k.append("100%{opacity:0}")
-    scope_css = ("@keyframes ts{" + "".join(ts_k) + "}@keyframes shoot{" + "".join(sh_k) + "}"
+    # the impact: a slow pixel burst where the star hits, and ripples rolling out through the star field
+    boom_k, flash_k = ["0%{opacity:0;transform:scale(.2)}"], ["0%{opacity:0;transform:scale(.3)}"]
+    rings = {k: ["0%{opacity:0;transform:scale(.04)}"] for k in (1, 2, 3)}
+    for ti in impacts:
+        boom_k += [f"{pc(ti - .01)}{{opacity:0;transform:scale(.2) rotate(0)}}", f"{pc(ti + .15)}{{opacity:1;transform:scale(.55) rotate(4deg)}}",
+                   f"{pc(ti + 1.0)}{{opacity:1;transform:scale(1.35) rotate(14deg);animation-timing-function:ease-in}}",
+                   f"{pc(ti + 2.2)}{{opacity:0;transform:scale(1.9) rotate(22deg)}}"]
+        flash_k += [f"{pc(ti - .01)}{{opacity:0;transform:scale(.3)}}", f"{pc(ti + .25)}{{opacity:1;transform:scale(1)}}",
+                    f"{pc(ti + 1.6)}{{opacity:0;transform:scale(1.5)}}"]
+        for k, d0 in ((1, .2), (2, 1.1), (3, 2.0)):
+            a_ = ti + d0
+            rings[k] += [f"{pc(a_ - .01)}{{opacity:0;transform:scale(.04)}}", f"{pc(a_ + .5)}{{opacity:1;transform:scale(.16)}}",
+                         f"{pc(a_ + 5.5)}{{opacity:0;transform:scale(1)}}"]
+    boom_k.append("100%{opacity:0;transform:scale(.2)}")
+    flash_k.append("100%{opacity:0}")
+    impact_css = ("@keyframes boom{" + "".join(boom_k) + "}@keyframes bflash{" + "".join(flash_k) + "}"
+                  + "".join(f"@keyframes rip{k}{{" + "".join(v + ["100%{opacity:0;transform:scale(.04)}"]) + "}" for k, v in rings.items())
+                  + f".hero .boom{{animation:boom {HOP_T}s linear infinite}}.hero .bflash{{animation:bflash {HOP_T}s ease-out infinite}}"
+                  + "".join(f".hero .rip{k}{{animation:rip{k} {HOP_T}s cubic-bezier(.2,.6,.3,1) infinite}}" for k in (1, 2, 3)))
+    scope_css = (impact_css + "@keyframes ts{" + "".join(ts_k) + "}@keyframes shoot{" + "".join(sh_k) + "}"
                  f".hero .ts{{position:absolute;left:0;top:0;width:48px;height:48px;z-index:7;pointer-events:none;"
                  f"image-rendering:pixelated;transform-origin:50% 50%;opacity:0;animation:ts {HOP_T}s linear infinite}}"
                  ".hero .ts img{width:100%;height:100%;image-rendering:pixelated;display:block}"
@@ -2174,6 +2204,32 @@ def stars_html() -> str:
 INTRO_T = 15.4     # seconds the opening rift-and-hello takes (unhurried, with a long hello)
 
 
+def impact_html() -> str:
+    """Where the shooting star hits: a burst of pixel sparks and three slow ripples through the star field."""
+    sparks = ""
+    import math as _m
+    for k in range(10):
+        a = k * 36 + (8 if k % 2 else 0)
+        r = 22 if k % 2 else 30
+        sz = 6 if k % 2 else 9
+        col = "#E9FFF7" if k % 3 == 0 else ("#68DCAF" if k % 3 == 1 else "#FFD58A")
+        sparks += (f'<i style="position:absolute;left:{r * _m.cos(_m.radians(a)) - sz / 2:.0f}px;'
+                   f'top:{r * _m.sin(_m.radians(a)) - sz / 2:.0f}px;width:{sz}px;height:{sz}px;background:{col};'
+                   f'box-shadow:0 0 6px rgba(104,220,175,.8)"></i>')
+    tile = star_tile("#1FC995", 1)
+    rings = "".join(
+        f'<i class="rip rip{k}" style="position:absolute;left:-460px;top:-460px;width:920px;height:920px;border-radius:50%;'
+        f'opacity:0;background-image:url(&quot;{tile}&quot;);background-size:18px 18px;'
+        f'-webkit-mask:radial-gradient(circle, transparent 0 48%, #000 60%, #000 70%, transparent 84%);'
+        f'mask:radial-gradient(circle, transparent 0 48%, #000 60%, #000 70%, transparent 84%);'
+        f'filter:drop-shadow(0 0 3px rgba(47,217,168,.9)) drop-shadow(0 0 8px rgba(47,217,168,.5))"></i>' for k in (1, 2, 3))
+    return (f'<div class="impact" style="position:absolute;left:{IMP[0]}px;top:{IMP[1]}px;width:0;height:0;z-index:1;'
+            f'pointer-events:none">{rings}'
+            f'<i class="bflash" style="position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;'
+            f'opacity:0;background:radial-gradient(circle,#fff 0 12%,rgba(104,220,175,.7) 35%,rgba(104,220,175,0) 70%)"></i>'
+            f'<span class="boom" style="position:absolute;left:0;top:0;opacity:0">{sparks}</span></div>')
+
+
 def intro_html() -> str:
     """Buzz tears open space-time just after 'guide.', pops out, grows big, says hello, and slips back in."""
     cracks = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='-40 -50 80 100'>"
@@ -2188,7 +2244,7 @@ def intro_html() -> str:
             f'<i class="dof"></i>'
             f'<span class="bzi"><img src="{sprite_uri("guy20")}" alt=""><img class="sal" src="{sprite_uri("salute20")}" alt=""></span>'
             f'<span class="hello"><span class="m1"><b>Hello there!</b>My name is Buzz and I will be your tour guide '
-            f'today.</span><span class="m2"><b>Ready?</b>Let\'s get started with Mission 1.</span></span></span>')
+            f'today.</span><span class="m2"><b>Let\'s get started with Mission 1.</b></span></span></span>')
 
 
 INTRO_CSS = f"""
@@ -2231,6 +2287,19 @@ INTRO_CSS = f"""
   33%,82% {{ opacity:1; -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px); }}
   90%,100% {{ opacity:0; -webkit-backdrop-filter:blur(0); backdrop-filter:blur(0); }} }}
 .hero.intro {{ z-index:60; }}
+body:has(.hero.intro) .stop.s0 {{ animation:m1focus {INTRO_T}s ease forwards; }}
+@keyframes m1focus {{
+  0%,57% {{ z-index:1; transform:translate(-50%,-50%); }}
+  58% {{ z-index:80; }}
+  62% {{ z-index:80; transform:translate(-50%,-50%) scale(1.14);
+         box-shadow:0 0 0 3px #68DCAF, 0 0 24px 8px rgba(104,220,175,.55), 0 18px 44px rgba(22,32,59,.22); }}
+  70% {{ z-index:80; transform:translate(-50%,-50%) scale(1.1);
+         box-shadow:0 0 0 3px #68DCAF, 0 0 34px 14px rgba(104,220,175,.45), 0 18px 44px rgba(22,32,59,.22); }}
+  78% {{ z-index:80; transform:translate(-50%,-50%) scale(1.14);
+         box-shadow:0 0 0 3px #68DCAF, 0 0 24px 8px rgba(104,220,175,.55), 0 18px 44px rgba(22,32,59,.22); }}
+  86% {{ z-index:80; transform:translate(-50%,-50%) scale(1.1);
+         box-shadow:0 0 0 3px #68DCAF, 0 0 30px 10px rgba(104,220,175,.4), 0 18px 44px rgba(22,32,59,.2); }}
+  95%,100% {{ z-index:1; transform:translate(-50%,-50%); }} }}
 body:has(.hero.intro) .st-key-banner, body:has(.hero.intro) .st-key-top {{ animation:barblur {INTRO_T}s ease forwards; }}
 @keyframes barblur {{ 0%,25% {{ filter:none; }} 33%,82% {{ filter:blur(5px); }} 90%,100% {{ filter:none; }} }}
 /* the heading shudders as space-time tears */
@@ -2274,7 +2343,7 @@ body:has(.hero.intro) .st-key-banner, body:has(.hero.intro) .st-key-top {{ anima
   89.2% {{ transform:translate(60px,-6px) scale(.9,1.12); opacity:1; }}
   95.0% {{ transform:translate(-40px,-340px) scale(1) rotate(-12deg); opacity:1; }}   /* ...and leaps up out of frame */
   97.1%,100.0% {{ transform:translate(-60px,-400px) scale(1); opacity:0; }} }}
-.hero .rift .hello {{ position:absolute; left:190px; top:-150px; width:240px; padding:13px 16px 14px; border-radius:0;
+.hero .rift .hello {{ position:absolute; left:190px; top:-150px; width:max-content; max-width:330px; padding:13px 16px 14px; border-radius:0;
   background:#fff; color:#16203B; font-size:15px; line-height:1.4; letter-spacing:-.005em;
   /* a pixel box: a 3px navy frame with notched corners, and a hard pixel drop shadow */
   box-shadow:0 -3px 0 0 #16203B, 0 3px 0 0 #16203B, -3px 0 0 0 #16203B, 3px 0 0 0 #16203B,
@@ -2283,7 +2352,8 @@ body:has(.hero.intro) .st-key-banner, body:has(.hero.intro) .st-key-top {{ anima
   opacity:0; animation:hello {INTRO_T}s cubic-bezier(.3,1.4,.5,1) forwards; white-space:normal; }}
 .hero .rift .hello {{ display:grid; }}
 .hero .rift .hello .m1, .hero .rift .hello .m2 {{ grid-area:1/1; }}
-.hero .rift .hello .m1 {{ animation:m1 {INTRO_T}s ease forwards; }}
+.hero .rift .hello .m2 {{ align-self:center; white-space:nowrap; }}
+.hero .rift .hello .m1 {{ width:250px; animation:m1 {INTRO_T}s ease forwards; }}
 .hero .rift .hello .m2 {{ opacity:0; animation:m2 {INTRO_T}s ease forwards; }}
 @keyframes m1 {{ 0%,57% {{ opacity:1; transform:none; }} 60%,100% {{ opacity:0; transform:translateY(-6px); }} }}
 @keyframes m2 {{ 0%,59% {{ opacity:0; transform:translateY(6px); }} 62%,100% {{ opacity:1; transform:none; }} }}
@@ -2360,7 +2430,7 @@ def map_html() -> str:
             f'<img class="p2" src="{sprite_uri("sitlong")}" alt=""><img class="p6" src="{sprite_uri("lielong")}" alt=""><img class="p3" src="{sprite_uri("back20")}" alt="">'
             f'<img class="p4" src="{sprite_uri("backl20")}" alt=""><img class="p5" src="{sprite_uri("backr20")}" alt=""></div></div>'
             f'{ladder_html()}'
-            f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>'
+            f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>{impact_html()}'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
             + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 31)) +
             f'{LETTERS}<span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'
