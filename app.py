@@ -26,13 +26,13 @@ CARD_H = 650  # the big card and the rail share this height so the connector lin
 # --------------------------------------------------------------------------- #
 
 STEPS = [
-    {"name": "Inspire", "title": "Find your style."},
+    {"name": "Inspire", "title": "Which style feels like you?"},
     {"name": "Spark", "title": "What bugs you?"},
     {"name": "Audience", "title": "Who has it?"},
-    {"name": "Promise", "title": "Name it. Pitch it."},
-    {"name": "Proof", "title": "Pick three reasons."},
-    {"name": "Prompt", "title": "Your AI brief."},
-    {"name": "Launch", "title": "You're live."},
+    {"name": "Promise", "title": "What's it called?"},
+    {"name": "Proof", "title": "Why would they care?"},
+    {"name": "Prompt", "title": "What would you tell an AI?"},
+    {"name": "Launch", "title": "What would you change?"},
 ]
 
 # Start page: a launch path. The rocket climbs a dashed trail from Spark (bottom) to Launch (top).
@@ -219,13 +219,16 @@ ss.setdefault("dir", "f")
 ss.setdefault("flights", 0)  # how many rail flights so far; picks the next flight path
 ss.setdefault("rail_from", None)  # step the rail rocket glides from, for one run
 ss.setdefault("quiz", {})   # step -> indices tapped in its practice task, in order
+ss.setdefault("log", {})     # step -> chat transcript [(role, text)]
+ss.setdefault("qi", {})      # step -> index of the question being asked
+ss.setdefault("nudged", set())  # (step, question) pairs that already got a push-back
 ss.setdefault("phase", {})  # step -> "p" (practice) or "a" (apply)  # which way the last step change went, for the slide  # "map" (overview) or "card" (one exercise)
 for k, v in DEFAULTS.items():
     ss[k] = ss[k] if k in ss else v
 
 
 def phase(i: int) -> str:
-    return ss.phase.get(i, "p" if i in QUIZ else "a")
+    return "a"
 
 
 def solved(i: int) -> bool:
@@ -286,12 +289,12 @@ def to_map() -> None:
 
 
 def fill_example() -> None:
-    for k, v in EXAMPLE.items():
-        ss[k] = list(v) if isinstance(v, list) else v
-    # also solve the practice task on screen, so the demo can click straight through
-    if ss.step in QUIZ and not solved(ss.step):
-        taps = ss.quiz.get(ss.step, [])
-        ss.quiz = {**ss.quiz, ss.step: taps + [n for n, it in enumerate(QUIZ[ss.step]["items"]) if it[2] and n not in taps]}
+    """Answer the current card's questions with the example, as if typed."""
+    i = ss.step
+    for _ in range(8):
+        if chat_done(i):
+            break
+        answer(i, CHAT[i][ss.qi.get(i, 0)]["ex"]())
 
 
 def pack() -> dict:
@@ -343,6 +346,140 @@ def val(key: str) -> str:
     """The student's answer, falling back to the example so the preview is never empty."""
     v = ss.get(key)
     return v if v else EXAMPLE[key]
+
+
+# --------------------------------------------------------------------------- #
+# Chat. Every card asks its questions one at a time; the student types answers.
+# A vague answer gets one push-back, the second try is always accepted.
+# --------------------------------------------------------------------------- #
+
+def words(t: str) -> int:
+    return len(re.findall(r"\w+", t))
+
+
+def style_in(t: str):
+    tl = t.lower()
+    for n, sv in STYLES.items():
+        if n.lower() in tl or sv["ref"].split(".")[0] in tl:
+            return n
+    return None
+
+
+def pack_for(t: str) -> int:
+    """The ready-made idea closest to what the student wrote (used for icons and fallbacks)."""
+    mine = {w for w in re.findall(r"[a-z]{4,}", t.lower())}
+    scores = [len(mine & set(re.findall(r"[a-z]{4,}", (p["problem"] + " " + p["short"]).lower()))) for p in PACKS]
+    return max(range(len(PACKS)), key=lambda i: scores[i]) if max(scores) else 0
+
+
+def motive_of(t: str) -> str:
+    tl = t.lower()
+    for key, m in [("time", "Saving time"), ("money", "Saving money"), ("cheap", "Saving money"),
+                   ("fun", "Having fun"), ("confiden", "Feeling confident")]:
+        if key in tl:
+            return m
+    return t.strip().rstrip(".").capitalize()
+
+
+def set_benefit(n: int, t: str) -> None:
+    b = list(ss.benefits)[:n]
+    ss.benefits = b + [t.strip().rstrip(".")]
+
+
+FEATURE = re.compile(r"^\s*(it\s+)?(has|uses|with|includes|is built|built with|comes with)\b", re.I)
+
+
+def Q(ask, ok, set_, ex, check=lambda t: None):
+    return dict(ask=ask, ok=ok, set=set_, ex=ex, check=check)
+
+
+CHAT = {
+    0: [Q(lambda: "Look at the four sites. Which one feels most like you, and why?",
+          lambda t: f"{ss.style} it is. Good taste.",
+          lambda t: ss.update(style=style_in(t) or ss.style or "Clean"),
+          lambda: "Editorial. It feels calm and smart.",
+          lambda t: None if (style_in(t) or ss.style) else "Which one, though? Name it, or tap its window.")],
+    1: [Q(lambda: "What annoys you or your friends every single week?",
+          lambda t: "That's a real problem. People pay to make those go away.",
+          lambda t: ss.update(problem=t.strip(), pack=pack_for(t)),
+          lambda: EXAMPLE["problem"],
+          lambda t: "Say a bit more. When does it happen?" if words(t) < 4 else
+          ("That sounds like a solution. What's the problem behind it?"
+           if re.search(r"\b(app|website|platform|tool)\b", t, re.I) else None))],
+    2: [Q(lambda: "Who has this problem the most? Picture one real person.",
+          lambda t: "Sharp. Now I can picture them.",
+          lambda t: ss.update(who=t.strip().rstrip(".")),
+          lambda: EXAMPLE["who"],
+          lambda t: "Narrower! How old are they? What are they doing when it bugs them?"
+          if re.search(r"\b(everyone|everybody|anyone|people|all)\b", t, re.I) or words(t) < 2 else None),
+        Q(lambda: "What do they want most: time, money, fun or confidence?",
+          lambda t: f"{ss.motive}. We'll lead with that.",
+          lambda t: ss.update(motive=motive_of(t)),
+          lambda: "Time, definitely.")],
+    3: [Q(lambda: "Give it a name. Short and easy to say.",
+          lambda t: f"{ss.name}. I like it.",
+          lambda t: ss.update(name=t.strip().strip('."')),
+          lambda: "Due",
+          lambda t: "Shorter. One or two words people remember." if words(t) > 3 else None),
+        Q(lambda: f"Now a headline for {val('name')}: what do they get, in under eight words?",
+          lambda t: "Clear beats clever. That works.",
+          lambda t: ss.update(headline=t.strip()),
+          lambda: EXAMPLE["headline"],
+          lambda t: "Too long. Cut it to under eight words." if words(t) > 10 else None),
+        Q(lambda: "One line under it: how does it work?",
+          lambda t: "Done. That's your promise.",
+          lambda t: ss.update(sub=t.strip()),
+          lambda: EXAMPLE["sub"],
+          lambda t: "A little more. One full sentence." if words(t) < 3 else None)],
+    4: [Q((lambda n=n: ["Why would they care? Give me reason one.", "Reason two.", "Last one."][n]),
+          (lambda t, n=n: ["Good one.", "Nice. That's a benefit, not a feature.", "That's three. Strong."][n]),
+          (lambda t, n=n: set_benefit(n, t)),
+          (lambda n=n: EXAMPLE["benefits"][n]),
+          lambda t: "That's a feature. What does it do for them?" if FEATURE.search(t) else
+          ("Say a bit more." if words(t) < 2 else None)) for n in range(3)],
+    5: [Q(lambda: "That's your brief for an AI. Anything to add? A colour, a vibe, a must-have.",
+          lambda t: "Added. Your brief is ready.",
+          lambda t: ss.update(extra=t.strip()),
+          lambda: "Soft mint green and lots of white space.")],
+    6: [Q(lambda: "You're live! What's the first thing you'd change?",
+          lambda t: "Good instinct. That's your next mission.",
+          lambda t: ss.update(change=t.strip()),
+          lambda: "Add a sign-up form for early users.",
+          lambda t: "Tell me a bit more." if words(t) < 2 else None)],
+}
+
+
+def chat_log(i: int) -> list:
+    if i not in ss.log:
+        ss.log[i] = [("bot", CHAT[i][0]["ask"]())]
+    return ss.log[i]
+
+
+def chat_done(i: int) -> bool:
+    return ss.qi.get(i, 0) >= len(CHAT[i])
+
+
+def answer(i: int, t: str) -> None:
+    t = (t or "").strip()
+    if not t or chat_done(i):
+        return
+    log, qi = chat_log(i), ss.qi.get(i, 0)
+    q = CHAT[i][qi]
+    log.append(("me", t))
+    nudge = None if (i, qi) in ss.nudged else q["check"](t)
+    if nudge:
+        ss.nudged.add((i, qi))
+        log.append(("bot", nudge))
+        return
+    q["set"](t)
+    log.append(("bot", q["ok"](t)))
+    ss.qi[i] = qi + 1
+    if qi + 1 < len(CHAT[i]):
+        log.append(("bot", CHAT[i][qi + 1]["ask"]()))
+
+
+def submit() -> None:
+    answer(ss.step, ss.get(f"ci{ss.step}"))
 
 
 # --------------------------------------------------------------------------- #
@@ -989,6 +1126,7 @@ def build_prompt() -> str:
         f"Subheading: {m('sub')}\n\n"
         f"Three benefits: {f1}; {f2}; {f3}.\n\n"
         f"Style: {m('style')}, in the spirit of {STYLES[style]['ref']}. One clear call to action."
+        + (f"\n\nAlso: <mark>{html.escape(ss.extra)}</mark>" if ss.get("extra") else "")
     )
 
 
@@ -1015,7 +1153,49 @@ def step_launch() -> None:
     st.html(f'<div class="score"><b>{got} of {len(QUIZ)}</b> practice tasks right first try {chips}</div>')
 
 
-BODIES = [step_inspire, step_spark, step_audience, step_promise, step_proof, step_prompt, step_launch]
+
+def chat_ui(i: int, h: int) -> None:
+    """The conversation so far, then the answer box with the pixel buddy hopping on top of it."""
+    msgs = chat_log(i)
+    n = len(msgs)
+    bubbles = "".join(
+        f'<div class="m {r}{" new" if k >= n - 2 else ""}" style="animation-delay:{.15 if (k == n - 1 and r == "bot" and n > 1) else 0}s">'
+        f'{html.escape(t)}</div>' for k, (r, t) in enumerate(msgs))
+    st.html(f'<div class="log" style="height:{h}px"><div class="inner">{bubbles}</div></div>')
+    done = chat_done(i)
+    with st.container(key="ask"):
+        st.html(f'<div class="buddy{" happy" if done else ""}"><img src="{sprite_uri("guy")}" alt="">'
+                f'<i class="shade"></i></div>')
+        st.chat_input("All done. Hit Continue." if done else "Type your answer…", key=f"ci{i}",
+                      on_submit=submit, disabled=done)
+
+
+def chat_inspire() -> None:
+    names = list(STYLES)
+    for i, col in grid(len(names), 4):
+        name, t = names[i], STYLES[names[i]]
+        inner = (f'<div class="win"><div class="wbar"><i></i><i></i><i></i></div>'
+                 f'<div class="wview shot sm"><img src="{inspo_src(t["ref"])}" alt="{t["ref"]}"></div></div>'
+                 f'<div class="cap"><b>{name}</b>'
+                 f'<a href="https://{t["ref"]}" target="_blank" rel="noopener">{t["ref"]} ↗</a></div>')
+        with col:
+            tile("insp", i, inner, ss.style == name, pick_style, cls="wt")
+    chat_ui(0, 88)
+
+
+def chat_prompt() -> None:
+    st.html(f'<div class="brief">{build_prompt()}</div>')
+    chat_ui(5, 72)
+
+
+def chat_launch() -> None:
+    style = val("style")
+    st.html(f'<div class="tile wt still mini">{landing_html()}</div>')
+    chat_ui(6, 72)
+
+
+BODIES = [chat_inspire, lambda: chat_ui(1, 260), lambda: chat_ui(2, 260), lambda: chat_ui(3, 260),
+          lambda: chat_ui(4, 260), chat_prompt, chat_launch]
 
 
 # --------------------------------------------------------------------------- #
@@ -1024,15 +1204,11 @@ BODIES = [step_inspire, step_spark, step_audience, step_promise, step_proof, ste
 
 
 def is_done(i: int) -> bool:
-    """Done once you've continued past it, or opened it and answered everything.
-    Launch, the last stop, is done as soon as you reach it."""
-    if i in ss.passed:
-        return True
-    if i not in ss.visited:
-        return False
-    if i == len(STEPS) - 1:
-        return True
-    filled = lambda k: len(ss.benefits) == 3 if k == "benefits" else bool(ss.get(k))  # noqa: E731
+    """Done once its questions are answered (or you've continued past it)."""
+    return i in ss.passed or chat_done(i)
+
+
+# noqa: E731
     return bool(STEP_KEYS[i]) and all(filled(k) for k in STEP_KEYS[i])
 
 
@@ -1297,13 +1473,71 @@ if ss.view == "map":
         st.rerun()
     st.stop()
 
+
+st.html("""<style>
+/* conversation */
+.log { display:flex; flex-direction:column-reverse; overflow-y:auto; scrollbar-width:none; padding:2px 2px 6px;
+  mask-image:linear-gradient(to bottom, transparent 0, #000 28px); }
+.log::-webkit-scrollbar { display:none; }
+.log .inner { display:flex; flex-direction:column; gap:8px; }
+.log .m { max-width:78%; padding:11px 15px; font-size:15.5px; line-height:1.4; border-radius:18px; }
+.log .m.bot { align-self:flex-start; background:#F3F1EC; color:#16203B; border-bottom-left-radius:5px; }
+.log .m.me { align-self:flex-end; background:#16203B; color:#FFFFFF; border-bottom-right-radius:5px; }
+.log .m.new { animation: msgin .45s cubic-bezier(.2,.8,.3,1.2) both; }
+@keyframes msgin { from { opacity:0; transform:translateY(10px) scale(.96); } to { opacity:1; transform:none; } }
+
+/* answer box with the buddy on top */
+.st-key-ask { position:relative; overflow:visible !important; padding-top:44px; gap:0 !important; }
+.st-key-ask [data-testid="stElementContainer"]:has(.buddy) { position:static; height:0; margin:0; }
+.buddy { position:absolute; top:-6px; left:22px; width:40px; height:48px; z-index:6; pointer-events:none; }
+.buddy img { position:absolute; left:0; bottom:0; width:40px; height:48px; image-rendering:pixelated;
+  animation: hop 1.1s cubic-bezier(.3,0,.4,1) infinite; transform-origin:50% 100%; }
+.buddy .shade { position:absolute; left:5px; bottom:-3px; width:30px; height:5px; border-radius:50%;
+  background:rgba(22,32,59,.18); animation: shade 1.1s cubic-bezier(.3,0,.4,1) infinite; }
+@keyframes hop {
+  0%   { transform:translateY(0) scale(1.08,.9); }
+  12%  { transform:translateY(0) scale(.94,1.08); }
+  45%  { transform:translateY(-18px) scale(1,1); }
+  78%  { transform:translateY(0) scale(1,1); }
+  86%  { transform:translateY(0) scale(1.1,.88); }
+  100% { transform:translateY(0) scale(1.08,.9); }
+}
+@keyframes shade { 0%,12%,78%,100% { transform:scale(1); opacity:1; } 45% { transform:scale(.55); opacity:.45; } }
+/* typing: he gets excited */
+.st-key-ask:focus-within .buddy img, .st-key-ask:focus-within .buddy .shade { animation-duration:.55s; }
+/* all answered: a happy flip */
+.buddy.happy img { animation: flip 1.6s cubic-bezier(.3,0,.3,1) infinite; }
+@keyframes flip {
+  0%,40%,100% { transform:translateY(0) rotate(0); }
+  20% { transform:translateY(-26px) rotate(-180deg); }
+  38% { transform:translateY(0) rotate(-360deg); }
+}
+.buddy.happy .shade { animation: shade 1.6s cubic-bezier(.3,0,.3,1) infinite; }
+
+.st-key-ask [data-testid="stChatInput"] { border-radius:16px; border:1.5px solid #E2DED6; background:#FFFFFF;
+  box-shadow:0 2px 0 #E9E6DF; }
+.st-key-ask [data-testid="stChatInput"]:focus-within { border-color:#16203B; }
+.st-key-ask [data-testid="stChatInput"] textarea { font-size:15.5px; color:#16203B; }
+.st-key-ask [data-testid="stChatInput"] > div, .st-key-ask [data-testid="stChatInput"] [data-baseweb="textarea"] { background:#FFFFFF !important; border:none !important; }
+.st-key-ask [data-testid="stChatInputSubmitButton"] { background:#68DCAF; border-radius:10px; color:#16203B; }
+.st-key-ask [data-testid="stChatInputSubmitButton"]:disabled { background:#EEEBE4; }
+
+/* Inspire: four small windows in a row; Prompt: the brief; Launch: a small preview */
+.wview.shot.sm { height:92px; }
+.st-key-card .cap a { font-size:12px; }
+.brief { white-space:pre-wrap; font-size:13px; line-height:1.45; color:#3A3F52; background:#F7F6F2;
+  border-radius:14px; padding:12px 16px; max-height:170px; overflow:auto; }
+.brief mark { background:rgba(104,220,175,.35); color:#16203B; border-radius:4px; padding:0 2px; }
+.tile.mini { max-height:180px; overflow:hidden; }
+</style>""")
+
 _, left, right = st.columns([1.3, 4.4, 1.3], gap="medium")
 step = STEPS[ss.step]
 
 with left:
     with st.container(key="card"):
         # Invisible button covering the whole card: a click on empty space goes to the next step.
-        if ss.step < len(STEPS) - 1 and phase(ss.step) == "a":
+        if ss.step < len(STEPS) - 1 and chat_done(ss.step):
             st.button("Next", key="cardnext", on_click=go, args=(1,))
         # A fresh pane per step (and direction) so its slide-in plays on every change.
         ph = phase(ss.step)
@@ -1323,7 +1557,8 @@ with left:
                 st.button("Continue", type="primary", on_click=go, args=(1,), key="next",
                           disabled=not solved(ss.step))
             elif ss.step < len(STEPS) - 1:
-                st.button("Continue", type="primary", on_click=go, args=(1,), key="next")
+                st.button("Continue", type="primary", on_click=go, args=(1,), key="next",
+                          disabled=not chat_done(ss.step))
             else:
                 st.button("Start over", on_click=lambda: ss.update(step=0), key="restart")
             st.button("Fill with an example", on_click=fill_example, key="example")

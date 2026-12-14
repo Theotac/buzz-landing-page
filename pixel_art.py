@@ -108,3 +108,9 @@ def sprite_uri(name: str) -> str:
     svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {size} {size}' "
            f"shape-rendering='crispEdges'>{''.join(rects)}</svg>")
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+# The chat buddy: a little pixel kid in a mint cap who hops on the answer box.
+GUY = ["..kkkkk...", ".kgggggk..", ".kgggggkkk", ".kssssssk.", ".kskssksk.", ".kssssssk.",
+       ".ksskkssk.", "..kkkkkk..", ".kbbbbbbk.", "kkbbbbbbkk", "..kbbbbk..", "..kk..kk.."]
+SPRITES["guy"] = GUY
