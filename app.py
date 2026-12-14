@@ -47,7 +47,7 @@ STOPS = [(TRAIL_X + 44 + STOP_W // 2 if i % 2 == 0 else TRAIL_X - 44 - STOP_W //
 
 FLY_S = 0.9  # seconds the rocket takes to fly between stops on the overview
 CHIP_H = 44
-RR_W, RR_H = 40, 24  # the small rocket on the exercise screen's connector
+RR_W, RR_H = 52, 31  # the small rocket on the exercise screen's connector
 CHIP_W = 172
 CHIP_Y = [28 + i * (CARD_H - 56 - CHIP_H) / (len(STEPS) - 1) for i in range(len(STEPS))]
 
@@ -155,6 +155,42 @@ ICONS = [
     dict(p="shirt", who=["bag", "coin", "globe"], b=["swap", "shirt", "chart", "people", "sprout", "pin"]),
 ]
 
+# Practice tasks: each mission (except the first and last) opens with a short exercise that
+# teaches one idea, with right/wrong feedback, before the student applies it to their own page.
+QUIZ = {
+    1: dict(title="Problem or app idea?", task="Good startups begin with a problem. Tap the two real problems.",
+            lesson="Start with a problem people already have, not with an app idea.", kind="tiles",
+            items=[("An app that uses AI", "laptop", False, "That's a solution. Who does it help, and with what?"),
+                   ("I keep missing homework deadlines", "books", True, "Yes! A real annoyance a real person has."),
+                   ("A cooler version of Instagram", "phone", False, "That's an idea, not a problem."),
+                   ("Weekend plans get lost in the group chat", "chat", True, "Yes! Specific and real.")]),
+    2: dict(title="Who should it talk to?", task="A homework app needs its first audience. Pick the best one.",
+            lesson="The narrower your audience, the sharper your page.", kind="tiles",
+            items=[("Everyone", "globe", False, "Too broad. A page for everyone speaks to no one."),
+                   ("Students", "backpack", False, "Closer, but that's millions of very different people."),
+                   ("16-year-olds juggling five subjects", "books", True, "Yes! You can picture them and what they need."),
+                   ("Teachers", "apple", False, "They don't feel the problem. Students do.")]),
+    3: dict(title="Which headline wins?", task="Pick the headline that makes you want to keep reading.",
+            lesson="A good headline says what you get, in plain words.", kind="pages",
+            items=[("The best homework app ever.", "", False, "Everyone says \"best\". It doesn't say what you get."),
+                   ("Never miss homework again.", "", True, "Yes! A clear benefit in four words."),
+                   ("Due: a productivity solution.", "", False, "Sounds like a robot wrote it.")]),
+    4: dict(title="Feature or benefit?", task="People buy benefits, not features. Tap the three benefits.",
+            lesson="Features say what it has. Benefits say why you should care.", kind="tiles",
+            items=[("Push notifications", "bell", False, "Feature: what it has. Ask yourself: so what?"),
+                   ("You never get caught off guard", "shield", True, "Benefit: life gets better."),
+                   ("Syncs with your school portal", "link", False, "Feature. The benefit is what it saves you."),
+                   ("Your evenings feel calmer", "star", True, "Benefit: you can feel it."),
+                   ("Dark mode", "laptop", False, "Feature. Nice, but nobody signs up for it."),
+                   ("More time for friends", "people", True, "Benefit: that's what people actually want.")]),
+    5: dict(title="Which brief gets a better page?", task="Pick the prompt you'd give an AI.",
+            lesson="AI is only as good as your brief. Give it the details.", kind="chat",
+            items=[("Make me a website for my app.", "", False, "Too vague. The AI has to guess everything."),
+                   ("Make a landing page for Due, a homework app for 16-year-olds who miss deadlines. "
+                    "Headline: \"Never miss homework again.\" Calm, friendly style, one clear button.", "", True,
+                    "Yes! Who it's for, what it does, the words and the look.")]),
+}
+
 DEFAULTS = {
     "style": None, "pack": None, "problem": "", "who": "", "motive": None,
     "name": "", "headline": "", "sub": "", "benefits": [],
@@ -178,13 +214,45 @@ ss.setdefault("visited", set())
 ss.setdefault("passed", set())  # steps the student continued past
 ss.setdefault("fly_from", None)  # set for one run while the rocket flies between stops
 ss.setdefault("view", "map")
-ss.setdefault("dir", "f")  # which way the last step change went, for the slide  # "map" (overview) or "card" (one exercise)
+ss.setdefault("dir", "f")
+ss.setdefault("quiz", {})   # step -> indices tapped in its practice task, in order
+ss.setdefault("phase", {})  # step -> "p" (practice) or "a" (apply)  # which way the last step change went, for the slide  # "map" (overview) or "card" (one exercise)
 for k, v in DEFAULTS.items():
     ss[k] = ss[k] if k in ss else v
 
 
+def phase(i: int) -> str:
+    return ss.phase.get(i, "p" if i in QUIZ else "a")
+
+
+def solved(i: int) -> bool:
+    if i not in QUIZ:
+        return True
+    taps, items = ss.quiz.get(i, []), QUIZ[i]["items"]
+    return all(n in taps for n, it in enumerate(items) if it[2])
+
+
+def first_try(i: int) -> bool:
+    """Solved without a wrong tap first."""
+    return solved(i) and not any(not QUIZ[i]["items"][n][2] for n in ss.quiz.get(i, []))
+
+
+def quiz_tap(i: int) -> None:
+    taps = ss.quiz.get(ss.step, [])
+    if not solved(ss.step) and i not in taps:
+        ss.quiz = {**ss.quiz, ss.step: taps + [i]}
+
+
 def go(delta: int) -> None:
     ss.dir = "f" if delta > 0 else "b"
+    # Inside a mission: practice -> your turn, and back.
+    if delta > 0 and phase(ss.step) == "p":
+        if solved(ss.step):
+            ss.phase = {**ss.phase, ss.step: "a"}
+        return
+    if delta < 0 and ss.step in QUIZ and phase(ss.step) == "a":
+        ss.phase = {**ss.phase, ss.step: "p"}
+        return
     ss.visited.add(ss.step)
     if delta > 0:
         ss.passed.add(ss.step)
@@ -212,6 +280,10 @@ def to_map() -> None:
 def fill_example() -> None:
     for k, v in EXAMPLE.items():
         ss[k] = list(v) if isinstance(v, list) else v
+    # also solve the practice task on screen, so the demo can click straight through
+    if ss.step in QUIZ and not solved(ss.step):
+        taps = ss.quiz.get(ss.step, [])
+        ss.quiz = {**ss.quiz, ss.step: taps + [n for n, it in enumerate(QUIZ[ss.step]["items"]) if it[2] and n not in taps]}
 
 
 def pack() -> dict:
@@ -374,7 +446,8 @@ st.html(f"""
 .rail {{ position:relative; height:{CARD_H}px; margin-left:-2rem; }}
 .rail .wire {{ position:absolute; left:0; right:{CHIP_W + 6 + RR_W + 4}px; top:0; height:{CARD_H}px;
   background-repeat:no-repeat; background-size:100% 100%; }}
-.rail .dot {{ position:absolute; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%; background:{MINT}; }}
+.rail .dot {{ position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#3FBF87;
+  box-shadow:0 0 0 4px rgba(110,211,166,.28); }}
 .rail .rr {{ position:absolute; right:{CHIP_W + 6 + 4}px; width:{RR_W}px; height:{RR_H}px; margin-top:-{RR_H // 2}px;
   background-size:100% 100%; animation: cruise 2.4s ease-in-out infinite; }}
 @keyframes cruise {{ 0%,100% {{ transform:translateX(0); }} 50% {{ transform:translateX(3px); }} }}
@@ -585,6 +658,89 @@ st.html(f"""
 .st-key-pane6b {{ animation: inb6 .5s cubic-bezier(.2,.8,.2,1) both; }}
 @keyframes inb6 {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
 
+/* practice tasks */
+.phases {{ display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:#B5B0A6; margin-bottom:-.5rem; }}
+.phases span.on {{ color:{NAVY}; }}
+.phases span.done {{ color:{MINT_DARK}; }}
+.phases i {{ width:18px; height:2px; background:#E2DED6; border-radius:2px; display:block; }}
+.task {{ font-size:15px; color:#5F5A51; margin:-.4rem 0 .1rem; }}
+.tile.q.ok {{ border-color:{MINT}; background:#F3FBF7; box-shadow:0 0 0 3px rgba(110,211,166,.25); }}
+.tile.q.ok::after {{ content:"✓"; position:absolute; top:-8px; right:-8px; width:22px; height:22px; border-radius:50%;
+  background:{MINT}; color:{NAVY}; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center;
+  box-shadow:0 0 0 3px #fff; z-index:3; }}
+.tile.q.no {{ border-color:#F0A99D; background:#FFF6F4; animation: shake .35s ease; opacity:.75; }}
+.tile.q.no::after {{ content:"✕"; position:absolute; top:-8px; right:-8px; width:22px; height:22px; border-radius:50%;
+  background:#E5533D; color:#fff; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center;
+  box-shadow:0 0 0 3px #fff; z-index:3; }}
+@keyframes shake {{ 0%,100% {{ transform:translateX(0); }} 25% {{ transform:translateX(-5px); }} 75% {{ transform:translateX(5px); }} }}
+.fb {{ border-radius:12px; padding:11px 16px; font-size:14px; line-height:1.4; }}
+.fb.idle {{ background:#F7F6F3; color:#A39E94; }}
+.fb.ok {{ background:#E8F8F0; color:#1B5E41; }}
+.fb.no {{ background:#FDECE8; color:#9A2E1E; }}
+.ask {{ background:#F2F0EC; border-radius:14px 14px 4px 14px; padding:12px 14px; font-size:13.5px; line-height:1.45;
+  color:#2E2B26; min-height:92px; box-sizing:border-box; }}
+.st-key-nav button:disabled {{ background:#E9E6E0 !important; border-color:#E9E6E0 !important; color:#A39E94 !important; cursor:not-allowed; }}
+.score {{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:#6F6A61; }}
+.score b {{ color:{NAVY}; }}
+.score span {{ padding:3px 10px; border-radius:999px; background:#F1EFEA; color:#A39E94; font-weight:600; font-size:12px; }}
+.score span.won {{ background:#E8F8F0; color:{MINT_DARK}; }}
+.st-key-pane0pf {{ animation: inf0p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf0p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane0pb {{ animation: inb0p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb0p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane0af {{ animation: inf0a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf0a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane0ab {{ animation: inb0a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb0a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane1pf {{ animation: inf1p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf1p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane1pb {{ animation: inb1p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb1p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane1af {{ animation: inf1a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf1a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane1ab {{ animation: inb1a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb1a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane2pf {{ animation: inf2p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf2p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane2pb {{ animation: inb2p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb2p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane2af {{ animation: inf2a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf2a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane2ab {{ animation: inb2a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb2a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane3pf {{ animation: inf3p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf3p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane3pb {{ animation: inb3p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb3p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane3af {{ animation: inf3a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf3a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane3ab {{ animation: inb3a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb3a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane4pf {{ animation: inf4p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf4p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane4pb {{ animation: inb4p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb4p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane4af {{ animation: inf4a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf4a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane4ab {{ animation: inb4a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb4a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane5pf {{ animation: inf5p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf5p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane5pb {{ animation: inb5p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb5p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane5af {{ animation: inf5a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf5a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane5ab {{ animation: inb5a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb5a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane6pf {{ animation: inf6p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf6p {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane6pb {{ animation: inb6p .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb6p {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane6af {{ animation: inf6a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inf6a {{ from {{ opacity:0; transform:translateX(44px); }} to {{ opacity:1; transform:none; }} }}
+.st-key-pane6ab {{ animation: inb6a .5s cubic-bezier(.2,.8,.2,1) both; }}
+@keyframes inb6a {{ from {{ opacity:0; transform:translateX(-44px); }} to {{ opacity:1; transform:none; }} }}
+
 /* small bits */
 .headline-preview {{ margin:.8rem 0 0 1.8rem; padding:18px 22px; border-radius:16px; background:#FAF9F7;
   border:1px dashed #E2DED6; font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:28px; line-height:1.15; }}
@@ -702,6 +858,43 @@ def pick_motive(i: int) -> None:
     ss.motive = MOTIVES[i]
 
 
+def practice() -> None:
+    q, taps = QUIZ[ss.step], ss.quiz.get(ss.step, [])
+    st.html(f'<div class="task">{q["task"]}</div>')
+    items = q["items"]
+
+    def state(n):
+        return ("" if n not in taps else " ok" if items[n][2] else " no")
+
+    if q["kind"] == "tiles":
+        cols = 3 if len(items) == 6 else 2
+        for n, col in grid(len(items), cols):
+            label_, icon, good, _ = items[n]
+            with col:
+                tile("quiz", n, vis(icon, "#F5F3EF", 54 if cols == 2 else 46) + cap(label_, wrap=True),
+                     False, quiz_tap, cls="wt q" + state(n))
+    elif q["kind"] == "pages":
+        t = STYLES[val("style")]
+        for n, col in grid(len(items), 3):
+            h = items[n][0]
+            page = site_html(val("style"), "Due", h, "All your homework in one calm list.", feats())
+            with col:
+                tile("quiz", n, window("due.com", page, .235, 96, t["bg"]) + cap(f"Headline {'ABC'[n]}"),
+                     False, quiz_tap, cls="wt q" + state(n))
+    else:  # chat
+        for n, col in grid(len(items), 2):
+            with col:
+                tile("quiz", n, f'<div class="ask">{html.escape(items[n][0])}</div>' + cap(f"Prompt {'AB'[n]}"),
+                     False, quiz_tap, cls="wt q" + state(n))
+    if solved(ss.step):
+        st.html(f'<div class="fb ok"><b>Nice.</b> {q["lesson"]}</div>')
+    elif taps:
+        last = items[taps[-1]]
+        st.html(f'<div class="fb {"ok" if last[2] else "no"}">{html.escape(last[3])}</div>')
+    else:
+        st.html('<div class="fb idle">Tap to answer.</div>')
+
+
 def step_spark() -> None:
     for i, col in grid(len(PACKS), 3):
         pk = PACKS[i]
@@ -792,6 +985,9 @@ def step_launch() -> None:
     style = val("style")
     st.html(f'<div class="tile wt still">{landing_html()}'
             f'{cap(html.escape(str(val("name"))), f"{style} style · like {STYLES[style]['ref']}")}</div>')
+    got = sum(first_try(i) for i in QUIZ)
+    chips = "".join(f'<span class="{"won" if first_try(i) else ""}">{STEPS[i]["name"]}</span>' for i in QUIZ)
+    st.html(f'<div class="score"><b>{got} of {len(QUIZ)}</b> practice tasks right first try {chips}</div>')
 
 
 BODIES = [step_inspire, step_spark, step_audience, step_promise, step_proof, step_prompt, step_launch]
@@ -830,8 +1026,12 @@ def rail_html(active: int) -> str:
     y1 = ys[active] + chip_h / 2
     # Drawn in a 0..100 wide box and stretched to whatever the gap is; the stroke stays 1.25px.
     raw = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 {CARD_H}' preserveAspectRatio='none'>"
+           # a soft solid trail underneath, a bold dashed line on top that flows towards the rocket
            f"<path d='M0,{y0:.0f} C55,{y0:.0f} 45,{y1:.0f} 100,{y1:.0f}' fill='none' stroke='{MINT}' "
-           f"stroke-width='2.4' stroke-dasharray='7 7' stroke-linecap='round' vector-effect='non-scaling-stroke'/></svg>")
+           f"stroke-opacity='.28' stroke-width='9' stroke-linecap='round' vector-effect='non-scaling-stroke'/>"
+           f"<path d='M0,{y0:.0f} C55,{y0:.0f} 45,{y1:.0f} 100,{y1:.0f}' fill='none' stroke='#3FBF87' "
+           f"stroke-width='3.5' stroke-dasharray='12 8' stroke-linecap='round' vector-effect='non-scaling-stroke'>"
+           f"<animate attributeName='stroke-dashoffset' from='40' to='0' dur='1.4s' repeatCount='indefinite'/></path></svg>")
     uri = "data:image/svg+xml;utf8," + raw.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
     svg = (f'<div class="wire" style="background-image:url(&quot;{uri}&quot;)"></div>'
            f'<div class="dot" style="left:0;top:{y0:.0f}px"></div>'
@@ -969,18 +1169,29 @@ step = STEPS[ss.step]
 with left:
     with st.container(key="card"):
         # Invisible button covering the whole card: a click on empty space goes to the next step.
-        if ss.step < len(STEPS) - 1:
+        if ss.step < len(STEPS) - 1 and phase(ss.step) == "a":
             st.button("Next", key="cardnext", on_click=go, args=(1,))
         # A fresh pane per step (and direction) so its slide-in plays on every change.
-        with st.container(key=f"pane{ss.step}{ss.dir}"):
-            st.html(f'<div class="title">{step["title"]}</div>')
-            BODIES[ss.step]()
+        ph = phase(ss.step)
+        with st.container(key=f"pane{ss.step}{ph}{ss.dir}"):
+            if ss.step in QUIZ:
+                st.html(f'<div class="phases"><span class="{"on" if ph == "p" else "done"}">Practice</span>'
+                        f'<i></i><span class="{"on" if ph == "a" else ""}">Your turn</span></div>')
+            if ph == "p":
+                st.html(f'<div class="title">{QUIZ[ss.step]["title"]}</div>')
+                practice()
+            else:
+                st.html(f'<div class="title">{step["title"]}</div>')
+                BODIES[ss.step]()
 
         st.html('<div style="height:.6rem"></div>')
         with st.container(horizontal=True, vertical_alignment="center", gap="small", key="nav"):
             if ss.step > 0:
                 st.button("Back", on_click=go, args=(-1,), key="back")
-            if ss.step < len(STEPS) - 1:
+            if phase(ss.step) == "p":
+                st.button("Your turn  →", type="primary", on_click=go, args=(1,), key="next",
+                          disabled=not solved(ss.step))
+            elif ss.step < len(STEPS) - 1:
                 st.button("Continue", type="primary", on_click=go, args=(1,), key="next")
             else:
                 st.button("Start over", on_click=lambda: ss.update(step=0), key="restart")
