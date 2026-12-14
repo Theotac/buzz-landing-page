@@ -454,8 +454,7 @@ st.html(f"""
 .rail {{ position:relative; height:{CARD_H}px; margin-left:-2rem; }}
 .rail .wire {{ position:absolute; left:0; right:{CHIP_W + 6 + RR_W + 4}px; top:0; height:{CARD_H}px;
   background-repeat:no-repeat; background-size:100% 100%; }}
-.rail .dot {{ position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#2C9A7B;
-  box-shadow:0 0 0 4px rgba(104,220,175,.28); }}
+.rail .dot {{ position:absolute; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%; background:{MINT}; }}
 .rail .rr {{ position:absolute; right:{CHIP_W + 6 + 4}px; width:{RR_W}px; height:{RR_H}px; margin-top:-{RR_H // 2}px;
   background-size:100% 100%; opacity:.9; }}
 @keyframes cruise {{ 0%,100% {{ transform:translateX(0); }} 50% {{ transform:translateX(3px); }} }}
@@ -683,7 +682,7 @@ st.html(f"""
 .rail .trail {{ position:absolute; pointer-events:none; background-size:100% 100%; animation: trailfade {LOOP_S + 1.2}s ease both; }}
 @keyframes trailfade {{ 0%, 70% {{ opacity:1; }} 100% {{ opacity:0; }} }}
 .rail .wire.fade {{ animation: wirein .9s {LOOP_S - .4}s cubic-bezier(.6,0,.3,1) both; }}
-/* painted in from the card towards the rocket, like a brush pulled across */
+/* drawn in from the card towards the rocket */
 @keyframes wirein {{ from {{ clip-path:inset(0 100% 0 0); }} to {{ clip-path:inset(0 0 0 0); }} }}
 
 /* practice tasks */
@@ -1101,23 +1100,11 @@ def rail_html(active: int) -> str:
 
     y0 = CARD_H / 2
     y1 = ys[active] + chip_h / 2
-    # A painted mint brush stroke, like the underlines on learneai.com: thick in the middle, tapering at
-    # both ends, with a few dry bristle streaks. Drawn in a 0..100 wide box stretched to the gap; strokes keep their px width.
-    d = f"M0,{y0:.0f} C55,{y0:.0f} 45,{y1:.0f} 100,{y1:.0f}"
-    ns = "vector-effect='non-scaling-stroke' stroke-linecap='round' fill='none'"
-
-    def band(w, a, b_, col=MINT, op=1, dy=0, gaps=""):
-        dash = f"stroke-dasharray='0 {a} {b_ - a} 2'" if not gaps else f"stroke-dasharray='{gaps}'"
-        return (f"<path d='{d}' transform='translate(0 {dy})' pathLength='1' stroke='{col}' stroke-opacity='{op}' "
-                f"stroke-width='{w}' {dash} {ns}/>")
+    # Thin dashed mint trail, the same as learneai.com's rocket trail (2.5px, 5/9 dashes).
+    # Drawn in a 0..100 wide box stretched to the gap; the stroke keeps its px width.
     raw = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 {CARD_H}' preserveAspectRatio='none'>"
-           + band(3, 0, 1)                    # thin full-length core: the tapered tips
-           + band(5.5, .04, .96)
-           + band(8, .12, .86)                # the fat middle of the stroke
-           + band(9.5, .25, .7, op=.85)
-           + band(1.2, 0, 1, col='#2C9A7B', op=.35, dy=-2, gaps=".18 .03 .3 .05 .2 .04 .2")  # dry bristle streaks
-           + band(1, 0, 1, col='#FFFFFF', op=.45, dy=2, gaps=".08 .12 .25 .1 .15 .3")
-           + "</svg>")
+           f"<path d='M0,{y0:.0f} C55,{y0:.0f} 45,{y1:.0f} 100,{y1:.0f}' fill='none' stroke='{MINT}' "
+           f"stroke-width='2.5' stroke-dasharray='5 9' stroke-linecap='round' vector-effect='non-scaling-stroke'/></svg>")
     uri = "data:image/svg+xml;utf8," + raw.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
     moved = ss.rail_from is not None and ss.rail_from != active
     fly, trail = '" style="', ""
