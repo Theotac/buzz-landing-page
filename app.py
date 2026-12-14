@@ -2881,16 +2881,16 @@ body:has(.hero.intro) .st-key-banner, body:has(.hero.intro) .st-key-top {{ anima
   95.0% {{ transform:translate(-40px,-340px) scale(1) rotate(-12deg); opacity:1; }}   /* ...and leaps up out of frame */
   97.1%,100.0% {{ transform:translate(-60px,-400px) scale(1); opacity:0; }} }}
 /* a pixel speech bubble: stepped round corners and a stepped tail, one navy pixel outline around both */
-.hero .rift .hello {{ position:absolute; left:158px; bottom:84px; transform-origin:0% 100%; white-space:normal;
+.hero .rift .hello {{ position:absolute; left:158px; bottom:96px; transform-origin:0% 100%; white-space:normal;
   filter:drop-shadow(3px 0 0 #16203B) drop-shadow(-3px 0 0 #16203B) drop-shadow(0 3px 0 #16203B) drop-shadow(0 -3px 0 #16203B)
     drop-shadow(0 10px 16px rgba(22,32,59,.18));
   opacity:0; animation:hello {INTRO_T}s cubic-bezier(.3,1.4,.5,1) forwards; }}
-.hero .rift .hello .bub {{ display:grid; background:#fff; color:#16203B; padding:14px 18px 15px;
-  font-size:16px; line-height:1.45; letter-spacing:-.005em; clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px),0 6px,3px 6px,3px 3px,6px 3px); }}
+.hero .rift .hello .bub {{ display:grid; background:#fff; color:#16203B; padding:22px 28px 23px;
+  font-size:22px; line-height:1.4; letter-spacing:-.005em; clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px),0 6px,3px 6px,3px 3px,6px 3px); }}
 .hero .rift .hello .tail {{ position:absolute; left:16px; bottom:-18px; width:21px; height:21px; background:#fff;
   clip-path:polygon(0 0,21px 0,21px 3px,18px 3px,18px 6px,15px 6px,15px 9px,12px 9px,12px 12px,9px 12px,9px 15px,6px 15px,6px 18px,3px 18px,3px 21px,0 21px); }}
 .hero .rift .hello .m1, .hero .rift .hello .m2 {{ grid-area:1/1; }}
-.hero .rift .hello .m1 {{ width:258px; animation:m1 {INTRO_T}s ease forwards; }}
+.hero .rift .hello .m1 {{ width:360px; animation:m1 {INTRO_T}s ease forwards; }}
 .hero .rift .hello .m2 {{ align-self:center; white-space:nowrap; opacity:0; animation:m2 {INTRO_T}s ease forwards; }}
 @keyframes m1 {{ 0%,57% {{ opacity:1; transform:none; }} 60%,100% {{ opacity:0; transform:translateY(-6px); }} }}
 @keyframes m2 {{ 0%,59% {{ opacity:0; transform:translateY(6px); }} 62%,100% {{ opacity:1; transform:none; }} }}
