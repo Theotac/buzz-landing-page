@@ -2171,8 +2171,89 @@ def stars_html() -> str:
             f'<div class="twinkles">{tw}</div>')
 
 
+INTRO_T = 7.6     # seconds the opening rift-and-hello takes
+
+
+def intro_html() -> str:
+    """Buzz tears open space-time just after 'guide.', pops out, grows big, says hello, and slips back in."""
+    cracks = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='-40 -50 80 100'>"
+              "<g fill='none' stroke='#68DCAF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'>"
+              "<path d='M0 -22 L-4 -31 L1 -38 L-3 -47'/><path d='M0 22 L5 30 L0 37 L4 46'/>"
+              "<path d='M-6 -10 L-16 -14 L-22 -9 L-33 -12'/><path d='M6 8 L16 12 L23 7 L34 10'/>"
+              "<path d='M-6 12 L-15 19 L-24 17'/><path d='M6 -12 L14 -20 L24 -19'/></g></svg>")
+    return (f'<span class="rift">'
+            f'<i class="crack" style="background-image:url(&quot;{svg_uri(cracks)}&quot;)"></i>'
+            f'<i class="tear"><b>✦</b><b>✦</b><b>✦</b></i>'
+            f'<span class="bzi"><img src="{sprite_uri("guy20")}" alt=""><img class="sal" src="{sprite_uri("salute20")}" alt=""></span>'
+            f'<span class="hello"><b>Hello, I\'m Buzz! 👋</b>I\'ll be your guide, and we\'ll build your website '
+            f'together.</span></span>')
+
+
+INTRO_CSS = f"""
+.hero .gd {{ position:relative; white-space:nowrap; }}
+/* the usual heading animation waits for the intro, then starts from its beginning */
+.hero.intro *:not(.rift):not(.rift *):not(.zzz b) {{ animation-delay:{INTRO_T - .3}s; animation-fill-mode:backwards; }}
+.hero.intro div.hbw.hbw {{ animation:hbwait {INTRO_T}s linear both !important; }}
+@keyframes hbwait {{ 0%,95% {{ opacity:0; }} 100% {{ opacity:1; }} }}
+.hero .rift {{ position:absolute; left:calc(100% + 26px); top:50%; width:0; height:0; z-index:40; pointer-events:none; }}
+.hero .rift .tear {{ position:absolute; left:-15px; top:-34px; width:30px; height:68px; border-radius:50%; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 50%, #04060F 0 45%, #0B1433 70%, #1D3A5C 100%);
+  box-shadow:0 0 0 2px #68DCAF, 0 0 14px 4px rgba(104,220,175,.65), 0 0 40px 12px rgba(104,220,175,.25);
+  transform:scale(0,0); animation:tear {INTRO_T}s cubic-bezier(.3,0,.2,1) forwards; }}
+.hero .rift .tear b {{ position:absolute; color:#fff; font-size:7px; font-weight:400; opacity:.85; }}
+.hero .rift .tear b:nth-child(1) {{ left:8px; top:14px; }} .hero .rift .tear b:nth-child(2) {{ left:17px; top:36px; font-size:5px; }}
+.hero .rift .tear b:nth-child(3) {{ left:10px; top:50px; font-size:6px; color:#68DCAF; }}
+@keyframes tear {{
+  0% {{ transform:scale(0,0); }}
+  6% {{ transform:scale(.06,.15); }}
+  12% {{ transform:scale(.08,1.05); }}                     /* a thin glowing slit... */
+  15% {{ transform:scale(.06,.95) translateX(-2px); }}
+  18% {{ transform:scale(.09,1) translateX(2px); }}
+  24% {{ transform:scale(1.1,1.08); }}                     /* ...that rips wide open */
+  27% {{ transform:scale(.95,1); }} 30%,82% {{ transform:scale(1,1); }}
+  88% {{ transform:scale(.08,1); }} 94%,100% {{ transform:scale(0,0); }} }}
+.hero .rift .crack {{ position:absolute; left:-40px; top:-50px; width:80px; height:100px; background-size:100% 100%;
+  opacity:0; animation:crack {INTRO_T}s ease forwards; filter:drop-shadow(0 0 3px rgba(104,220,175,.8)); }}
+@keyframes crack {{ 0%,20% {{ opacity:0; transform:scale(.6); }} 25% {{ opacity:1; transform:scale(1.05); }}
+  30% {{ transform:scale(1); }} 78% {{ opacity:.8; }} 86%,100% {{ opacity:0; transform:scale(.7); }} }}
+.hero .rift .bzi {{ position:absolute; left:-36px; top:-62px; width:72px; height:72px; transform-origin:50% 91.7%;
+  opacity:0; animation:bzi {INTRO_T}s cubic-bezier(.3,0,.2,1) forwards; }}
+.hero .rift .bzi img {{ position:absolute; inset:0; width:72px; height:72px; image-rendering:pixelated; }}
+.hero .rift .bzi .sal {{ opacity:0; animation:bzsal {INTRO_T}s steps(1) forwards; }}
+.hero .rift .bzi img:first-child {{ animation:bzno {INTRO_T}s steps(1) forwards; }}
+@keyframes bzsal {{ 0%,46% {{ opacity:0; }} 47%,60% {{ opacity:1; }} 61%,100% {{ opacity:0; }} }}
+@keyframes bzno {{ 0%,46% {{ opacity:1; }} 47%,60% {{ opacity:0; }} 61%,100% {{ opacity:1; }} }}
+@keyframes bzi {{
+  0%,24% {{ opacity:0; transform:translate(0,22px) scale(.15) rotate(0); }}
+  25% {{ opacity:1; }}
+  31% {{ transform:translate(26px,-18px) scale(.9) rotate(14deg); }}       /* pops out of the rift... */
+  35% {{ transform:translate(40px,2px) scale(.75,.95) rotate(0); }}
+  42% {{ transform:translate(96px,34px) scale(2.3) rotate(-3deg); }}      /* ...and grows big */
+  45% {{ transform:translate(96px,38px) scale(2.45,2.15); }}
+  48%,58% {{ transform:translate(96px,36px) scale(2.3); }}
+  64% {{ transform:translate(96px,30px) scale(2.3) rotate(2deg); }}
+  70% {{ transform:translate(96px,36px) scale(2.3) rotate(-2deg); }}
+  76% {{ transform:translate(96px,36px) scale(2.3); opacity:1; }}
+  82% {{ transform:translate(60px,0) scale(1.05,.85); opacity:1; }}          /* back to his normal size... */
+  85% {{ transform:translate(60px,-6px) scale(.9,1.12); opacity:1; }}
+  93% {{ transform:translate(-40px,-340px) scale(1) rotate(-12deg); opacity:1; }}   /* ...and leaps up out of frame */
+  96%,100% {{ transform:translate(-60px,-400px) scale(1); opacity:0; }} }}
+.hero .rift .hello {{ position:absolute; left:186px; top:-150px; width:236px; padding:14px 16px 15px; border-radius:18px;
+  background:#fff; color:#16203B; font-size:15px; line-height:1.4; letter-spacing:-.005em;
+  box-shadow:0 2px 6px rgba(22,32,59,.08), 0 18px 44px rgba(22,32,59,.18); transform-origin:0% 100%;
+  opacity:0; animation:hello {INTRO_T}s cubic-bezier(.3,1.4,.5,1) forwards; white-space:normal; }}
+.hero .rift .hello b {{ display:block; font-size:19px; font-weight:800; margin-bottom:3px; letter-spacing:-.02em; }}
+.hero .rift .hello::after {{ content:""; position:absolute; left:-7px; bottom:22px; width:16px; height:16px; background:#fff;
+  transform:rotate(45deg); border-radius:3px; }}
+@keyframes hello {{ 0%,44% {{ opacity:0; transform:scale(.4) translateY(10px); }} 49% {{ opacity:1; transform:none; }}
+  76% {{ opacity:1; transform:none; }} 81%,100% {{ opacity:0; transform:scale(.85) translateY(6px); }} }}
+"""
+
+
 def map_html() -> str:
     """The start page: hero on the left, the launch path on the right."""
+    intro = not ss.get("intro_seen")
+    ss.intro_seen = True
     here_y = NODE_Y[ss.step]
     fly_cls, fly_var, ftrail = "", "", ""
     if ss.fly_from is not None:
@@ -2223,21 +2304,21 @@ def map_html() -> str:
     pct = round(100 * done / len(STEPS))
     stars = "".join(f'<div class="star" style="left:{x}px;top:{y}px;font-size:{f}px">✦</div>'
                     for x, y, f in [(TRAIL_X - 92, 30, 12), (TRAIL_X + 84, 16, 16), (TRAIL_X + 150, 52, 10)])
-    return (f'<div class="mapart">'
+    return (f'<style>{INTRO_CSS}</style><div class="mapart">'
             f'{stars_html()}'
             f'<div class="trail" style="background-image:url(&quot;{trail}&quot;)"></div>'
             f'{stars}<div class="goal" style="left:{TRAIL_X}px;top:{TOP_Y - 28}px">Your page, live</div>'
-            f'<div class="hero">'
+            f'<div class="hero{" intro" if intro else ""}">'
             f'<h1>{stairs_html()}'
-            f'<div class="hb"><img class="p0" src="{sprite_uri("guy20")}" alt=""><img class="p1" src="{sprite_uri("salute20")}" alt="">'
+            f'<div class="hbw"><div class="hb"><img class="p0" src="{sprite_uri("guy20")}" alt=""><img class="p1" src="{sprite_uri("salute20")}" alt="">'
             f'<img class="p2" src="{sprite_uri("sitlong")}" alt=""><img class="p6" src="{sprite_uri("lielong")}" alt=""><img class="p3" src="{sprite_uri("back20")}" alt="">'
-            f'<img class="p4" src="{sprite_uri("backl20")}" alt=""><img class="p5" src="{sprite_uri("backr20")}" alt=""></div>'
+            f'<img class="p4" src="{sprite_uri("backl20")}" alt=""><img class="p5" src="{sprite_uri("backr20")}" alt=""></div></div>'
             f'{ladder_html()}'
             f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
             + "".join(f'<i class="tp tp{i}"></i>' for i in range(1, 31)) +
             f'{LETTERS}<span class="swoosh" style="background-image:url(&quot;{swoosh}&quot;)">landing page</span>.</h1>'
-            f'<p>Build your own landing page in 7 missions, with Buzz as your guide.</p>'
+            f'<p>Build your own landing page in 7 missions, with Buzz as your <span class="gd">guide.{intro_html() if intro else ""}</span></p>'
             f'<div class="meta"><b>{done}</b> of {len(STEPS)} missions done'
             f'<div class="meter"><i style="width:{pct}%"></i></div></div></div>'
             f'{stops}'
