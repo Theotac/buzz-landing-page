@@ -28,12 +28,12 @@ CARD_H = 650  # the big card and the rail share this height so the connector lin
 
 STEPS = [
     {"name": "Inspire", "title": "Which style feels like you?"},
-    {"name": "Spark", "title": "What bugs you?"},
-    {"name": "Audience", "title": "Who has it?"},
-    {"name": "Promise", "title": "What's it called?"},
-    {"name": "Proof", "title": "Why would they care?"},
-    {"name": "Prompt", "title": "What would you tell an AI?"},
-    {"name": "Launch", "title": "What would you change?"},
+    {"name": "Spark", "title": "What kind of page is this?"},
+    {"name": "Audience", "title": "Who is it for?"},
+    {"name": "Promise", "title": "What's the promise?"},
+    {"name": "Proof", "title": "What proof do you have?"},
+    {"name": "Prompt", "title": "How should the page be laid out?"},
+    {"name": "Launch", "title": "Where do you send it first?"},
 ]
 
 # Start page: a launch path. The rocket climbs a dashed trail from Spark (bottom) to Launch (top).
@@ -228,6 +228,59 @@ ss.setdefault("phase", {})  # step -> "p" (practice) or "a" (apply)  # which way
 for k, v in DEFAULTS.items():
     ss[k] = ss[k] if k in ss else v
 
+# Progress survives a refresh: each browser session gets an id in the URL, and its state is kept in
+# .progress/<id>.json next to the app (nothing leaves this computer).
+import json
+import uuid
+PROGRESS_DIR = Path(__file__).parent / ".progress"
+SAVED = ["step", "reached", "visited", "passed", "view", "log", "qi", "nudged", "style", "m", "page", "chat_t"]
+
+
+def _progress_file():
+    sid = st.query_params.get("s")
+    if not sid or not re.fullmatch(r"[a-f0-9]{12}", sid):
+        sid = uuid.uuid4().hex[:12]
+        st.query_params["s"] = sid
+    ss.sid = sid
+    return PROGRESS_DIR / f"{sid}.json"
+
+
+def load_progress() -> None:
+    f = _progress_file()
+    if ss.get("_loaded"):
+        return
+    ss._loaded = True
+    if not f.exists():
+        return
+    try:
+        d = json.loads(f.read_text())
+    except (OSError, ValueError):
+        return
+    ints = lambda m: {int(k): v for k, v in m.items()}  # noqa: E731
+    ss.step, ss.reached, ss.view = d["step"], d["reached"], d["view"]
+    ss.visited, ss.passed = set(d["visited"]), set(d["passed"])
+    ss.log = {int(k): [tuple(x) for x in v] for k, v in d["log"].items()}
+    ss.qi, ss.m = ints(d["qi"]), ints(d["m"])
+    ss.nudged = {tuple(x) for x in d["nudged"]}
+    ss.style, ss.page = d["style"], d["page"]
+    if d.get("chat_t"):
+        ss.chat_t = d["chat_t"]
+
+
+def save_progress() -> None:
+    d = {"step": ss.step, "reached": ss.reached, "view": ss.view, "visited": sorted(ss.visited),
+         "passed": sorted(ss.passed), "log": {str(k): v for k, v in ss.log.items()}, "qi": {str(k): v for k, v in ss.qi.items()},
+         "m": {str(k): v for k, v in ss.get("m", {}).items()}, "nudged": sorted(list(x) for x in ss.nudged),
+         "style": ss.style, "page": ss.get("page", {}), "chat_t": ss.get("chat_t")}
+    try:
+        PROGRESS_DIR.mkdir(exist_ok=True)
+        (PROGRESS_DIR / f"{ss.sid}.json").write_text(json.dumps(d))
+    except OSError:
+        pass
+
+
+load_progress()
+
 
 def phase(i: int) -> str:
     return "a"
@@ -272,6 +325,8 @@ def go(delta: int) -> None:
 
 
 def jump(i: int) -> None:
+    if not unlocked(i):
+        return
     if ss.view == "card":
         ss.visited.add(ss.step)
     # On the overview, clicking another stop first flies the rocket there, then opens it.
@@ -451,6 +506,289 @@ CHAT = {
 }
 
 
+# --------------------------------------------------------------------------- #
+# Missions 2 to 7. Mission 1 (index 0) keeps its own script above and is not touched here.
+# Each mission: pick a card (A), then Buzz follows up in the chat (B), with a build (C) in
+# mission 6 and going live (D) in mission 7.
+# --------------------------------------------------------------------------- #
+
+def n_words(t: str) -> int:
+    return len(re.findall(r"[\w'’]+", t))
+
+
+PRIVATE = [
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "an email"),
+    (re.compile(r"(?<!\w)\+?\d[\d\s().-]{7,}\d"), "a phone number"),
+    (re.compile(r"\b\d{1,5}\s+\w+(\s\w+)?\s+(street|st|road|rd|avenue|ave|lane|ln|drive|dr|way|court|ct|"
+                r"strasse|straße|weg|gasse|platz)\b", re.I), "an address"),
+    (re.compile(r"\b(my|our)\s+(friend|best friend|brother|sister|mom|mum|dad|teacher|coach|cousin|classmate|"
+                r"neighbou?r|aunt|uncle|grandma|grandpa|boyfriend|girlfriend)\s+[A-Z][a-z]+"), "a name"),
+    (re.compile(r"(?<!\w)@[A-Za-z0-9_.]{3,}"), "an account name"),
+]
+
+
+def private_bit(t: str):
+    for rx, what in PRIVATE:
+        if rx.search(t):
+            return what
+    return None
+
+
+VERBS = set("""start get join try book build make learn see find grab sign download watch read take play
+show send save shop order buy ask apply begin come explore discover meet create design write check
+pick claim reserve register subscribe follow visit go open use test enjoy help share plan vote support
+donate give request talk chat call text listen view browse compare choose track study practice train
+""".split())
+
+NUM = re.compile(r"\d")
+SOURCE = re.compile(r"\b(from|according|measured|counted|asked|survey|surveyed|poll|polled|tracked|tested|timed|"
+                    r"recorded|data|results?|source|logged|checked|in my|out of)\b", re.I)
+ALL = re.compile(r"\b(everyone|everybody|anyone|anybody)\b", re.I)
+
+PROMPT_PARTS = [("the sections", r"section|hero|card|list|story|scroll|header|headline|button|footer|part"),
+                ("the tone", r"tone|friendly|calm|fun|funny|serious|playful|bold|casual|formal|chill|warm|voice|vibe"),
+                ("the colors", r"colou?r|blue|green|red|black|white|dark|light|mint|orange|purple|pink|yellow|gr[ae]y|teal"),
+                ("what to skip", r"skip|\bno\b|don'?t|without|avoid|leave out|not\b|never")]
+
+COLORS = {"blue": "#2563EB", "green": "#16A34A", "red": "#DC2626", "orange": "#EA580C", "purple": "#7C3AED",
+          "pink": "#DB2777", "yellow": "#CA8A04", "teal": "#0D9488", "mint": "#2C9A7B", "black": "#111111",
+          "grey": "#4B5563", "gray": "#4B5563"}
+
+
+def color_in(t: str):
+    for name, hexv in COLORS.items():
+        if re.search(rf"\b{name}\b", t, re.I):
+            return hexv
+    return None
+
+
+def chk_words(lo, hi, short, long_):
+    def f(t):
+        n = n_words(t)
+        return short if n < lo else (long_ if n > hi else None)
+    return f
+
+
+def chk_audience(t):
+    if ALL.search(t):
+        return "Pick one person. Who exactly?"
+    return chk_words(5, 20, "Say a bit more. At least five words.", "Shorter. Twenty words at most.")(t)
+
+
+def chk_button(t):
+    n = n_words(t)
+    if n < 2 or n > 4:
+        return "Two to four words. Like \"Start the first lesson\"."
+    first = re.findall(r"[a-z']+", t.lower())[0]
+    if first not in VERBS:
+        return "Start with a verb. Like \"Start the first lesson\"."
+    return None
+
+
+def chk_proof(t):
+    if pick_of(4) == 3:                                    # "Nothing yet": what comes next
+        return chk_words(3, 30, "Say a bit more. What will they see?", "Shorter. One line.")(t)
+    if n_words(t) < 3:
+        return "Type the real thing, in a full line."
+    if (pick_of(4) == 0 or NUM.search(t)) and not SOURCE.search(t):
+        return "Where does that number come from? Add it in the same line."
+    return None
+
+
+def chk_prompt(t):
+    if n_words(t) >= 25:
+        return None
+    missing = [name for name, rx in PROMPT_PARTS if not re.search(rx, t, re.I)]
+    if missing:
+        parts = ", ".join(missing[:-1]) + (" and " if len(missing) > 1 else "") + missing[-1]
+        return f"Add {parts}. Then send the whole prompt again."
+    return "Say more about each part. Then send the whole prompt again."
+
+
+def chk_change(t):
+    return None if n_words(t) >= 2 or t.strip().lower() in ("keep", "keep it") else "Say the one change, or type 'keep it'."
+
+
+def chk_message(t):
+    lines = [x for x in re.split(r"\n+", t.strip()) if x.strip()]
+    sentences = [x for x in re.split(r"(?<=[.!?])\s+", t.strip()) if x.strip()]
+    if n_words(t) < 3:
+        return "Say a bit more. One or two lines."
+    if len(lines) > 2 or len(sentences) > 2 or n_words(t) > 45:
+        return "Shorter. One or two lines."
+    return None
+
+
+def B(ask, key, check):
+    return dict(ask=ask, key=key, check=check)
+
+
+MISSIONS = {
+    1: dict(open=["Mission 2, spark. What kind of page is this? Pick the closest one."],
+            tiles=["A project I made", "An event or club", "Something I offer", "An idea I'm testing"],
+            chat=[B("Good. Say what it is in one line, like you'd text it to a friend.", "desc",
+                    chk_words(4, 14, "Say a bit more. At least four words.", "Shorter. Fourteen words at most."))]),
+    2: dict(open=["Mission 3, audience. Who is it for?"],
+            tiles=["People my age", "Parents and teachers", "People who pay for help", "A community I'm part of"],
+            chat=[B("Pick one real person from that group. What are they stuck on? Say it in their words, one line.",
+                    "stuck", chk_audience)]),
+    3: dict(open=["Mission 4, promise. What's the promise?"],
+            tiles=["You'll get it done faster", "You'll feel less stuck", "You'll get something you can show",
+                   "You'll have fun doing it"],
+            chat=[B("Headline first. What do they get? Eight words at most.", "headline",
+                    chk_words(2, 8, "Say a bit more. What do they get?", "Shorter. Eight words at most.")),
+                  B("Now the subhead. How do they get it? Six to 25 words.", "sub",
+                    chk_words(6, 25, "Say a bit more. At least six words.", "Shorter. 25 words at most.")),
+                  B("Last, the button. Two to four words, starting with a verb. Like \"Start the first lesson\".",
+                    "button", chk_button)]),
+    4: dict(open=["Mission 5, proof. What proof do you have?"],
+            tiles=["A number I measured", "A screenshot of my work", "A quote from someone who tried it", "Nothing yet"],
+            chat=[B("Type the real thing. If it's a number, tell me where it comes from.", "proof", chk_proof)]),
+    5: dict(open=["Mission 6, prompt. How should the page be laid out?"],
+            tiles=["One long scroll", "Hero and three cards", "Hero and a short story", "Hero and a list"],
+            chat=[B("Now write the prompt that builds it. Say the sections, the tone, the colors and what to skip. "
+                    "Use your answers from missions 2 to 5.", "prompt", chk_prompt),
+                  B("Your page is up on the left. One change, or type 'keep it'.", "change", chk_change)]),
+    6: dict(open=["Mission 7, launch. Where do you send it first?"],
+            tiles=["My class group chat", "My Instagram", "A teacher or coach", "My family"],
+            chat=[B("Write the message you'll send with it. One or two lines, in your own voice.", "message", chk_message)]),
+}
+
+ss.setdefault("m", {})       # mission -> {"pick": int|None, "stage": "pick"|"chat"|"golive"|"done", "q": int}
+ss.setdefault("page", {})    # the student's answers that go on their page (and a few that don't)
+
+
+def mstate(i: int) -> dict:
+    if i not in ss.m:
+        ss.m[i] = {"pick": None, "stage": "pick", "q": 0}
+    return ss.m[i]
+
+
+def pick_of(i: int):
+    return mstate(i)["pick"]
+
+
+def m_ask(i: int, q: int) -> str:
+    if i == 4 and q == 0 and pick_of(4) == 3:
+        return "What's the next thing you'll show people?"
+    return MISSIONS[i]["chat"][q]["ask"]
+
+
+def m_pick(n: int) -> None:
+    st_ = mstate(ss.step)
+    if st_["stage"] == "pick":
+        st_["pick"] = n
+
+
+def m_confirm(i: int) -> None:
+    """Continue on a picked card: the pick goes into the chat and Buzz follows up."""
+    st_ = mstate(i)
+    log = chat_log(i)
+    ss.fresh = (i, len(log))
+    log.append(("me", MISSIONS[i]["tiles"][st_["pick"]]))
+    if i == 2:
+        ss.page["for_group"] = MISSIONS[2]["tiles"][st_["pick"]]
+    if i == 3:
+        ss.page["promise"] = MISSIONS[3]["tiles"][st_["pick"]]
+    if i == 5:
+        ss.page["layout"] = MISSIONS[5]["tiles"][st_["pick"]]
+    if i == 6:
+        ss.page["send_to"] = MISSIONS[6]["tiles"][st_["pick"]]
+    st_["stage"], st_["q"] = "chat", 0
+    log.append(("bot", m_ask(i, 0)))
+
+
+def m_answer(i: int, t: str) -> None:
+    st_ = mstate(i)
+    t = (t or "").strip()
+    if not t or st_["stage"] != "chat":
+        return
+    log = chat_log(i)
+    ss.fresh = (i, len(log))
+    log.append(("me", t))
+    q = st_["q"]
+    spec = MISSIONS[i]["chat"][q]
+    bit = private_bit(t)
+    if bit:                                   # keep personal details off the page
+        log.append(("bot", f"That has {bit} in it. Keep it off your page. Take it out and send it again."))
+        return
+    fix = spec["check"](t)
+    if fix:
+        log.append(("bot", fix))
+        return
+    key = spec["key"]
+    if key == "proof":
+        p = pick_of(4)
+        ss.page["proof_kind"] = "soon" if p == 3 else ["number", "screenshot", "quote"][p]
+    if key == "prompt":
+        ss.page["built"] = True
+        c = color_in(t)
+        if c:
+            ss.page["accent"] = c
+    if key == "change":
+        if t.lower().strip(" .!") in ("keep", "keep it"):
+            ss.page["change"] = ""
+        else:
+            ss.page["change"] = t
+            c = color_in(t)
+            if c:
+                ss.page["accent"] = c
+            elif re.search(r"\bdark\b", t, re.I):
+                ss.page["dark"] = True
+            elif re.search(r"\b(light|white)\b", t, re.I):
+                ss.page["dark"] = False
+            else:
+                ss.page["notes"] = t              # can't apply it here: kept with the prompt for next time
+    ss.page[key] = t
+    if q + 1 < len(MISSIONS[i]["chat"]):
+        st_["q"] = q + 1
+        log.append(("bot", m_ask(i, q + 1)))
+        return
+    st_["q"] = q + 1
+    if i == 6:
+        st_["stage"] = "golive"
+        log.append(("bot", "Last step. Hit Continue to go live."))
+        return
+    if i == 5:
+        if ss.page.get("notes"):
+            log.append(("bot", "I can't make that change here. It's saved with your prompt for next time."))
+        elif ss.page.get("change"):
+            log.append(("bot", "Changed. It's on the left."))
+        else:
+            log.append(("bot", "Kept as it is."))
+    else:
+        log.append(("bot", "It's on your page. Hit Continue."))
+    st_["stage"] = "done"
+
+
+def m_golive(i: int) -> None:
+    st_ = mstate(i)
+    log = chat_log(i)
+    ss.fresh = (i, len(log))
+    ss.page["live"] = True
+    log.append(("bot", "It's live."))
+    st_["stage"] = "done"
+
+
+def m_done(i: int) -> bool:
+    return mstate(i)["stage"] == "done"
+
+
+def m_can_continue(i: int) -> bool:
+    stg = mstate(i)["stage"]
+    return (stg == "pick" and pick_of(i) is not None) or stg in ("golive", "done")
+
+
+def m_continue(i: int) -> None:
+    stg = mstate(i)["stage"]
+    if stg == "pick" and pick_of(i) is not None:
+        m_confirm(i)
+    elif stg == "golive":
+        m_golive(i)
+    elif stg == "done" and i < len(STEPS) - 1:
+        go(1)
+
+
 def chat_log(i: int) -> list:
     if i not in ss.log:
         intro = []
@@ -459,16 +797,20 @@ def chat_log(i: int) -> list:
                      ("bot", "here's how it works: every mission I text you a question, you text me back, "
                              "and your page builds itself on the left"),
                      ("bot", "finish all 7 and it's live. ready?")]
-        ss.log[i] = intro + [("bot", CHAT[i][0]["ask"]())]
+        ss.log[i] = (intro + [("bot", CHAT[i][0]["ask"]())]) if i == 0 else [("bot", t) for t in MISSIONS[i]["open"]]
         ss.fresh = (i, 0)                # play them in one by one, with typing dots
     return ss.log[i]
 
 
 def chat_done(i: int) -> bool:
+    if i >= 1:
+        return mstate(i)["stage"] != "chat"   # missions 2-7: the input is only open while Buzz is asking
     return ss.qi.get(i, 0) >= len(CHAT[i])
 
 
 def answer(i: int, t: str) -> None:
+    if i >= 1:
+        return m_answer(i, t)
     t = (t or "").strip()
     if not t or chat_done(i):
         return
@@ -1236,8 +1578,13 @@ def phone(i: int) -> None:
                 f'<div class="plog"><div class="inner"><div class="day">Today {ss.chat_t}</div>{"".join(out)}</div></div>')
         with st.container(key="ask"):
             st.html(f'<div class="buddy"><img src="{sprite_uri("guy")}" alt=""><i class="shade"></i></div>')
-            st.chat_input("All done. Hit Continue." if done else "iMessage", key=f"ci{i}",
-                          on_submit=submit, disabled=done)
+            if i >= 1:
+                stg = mstate(i)["stage"]
+                ph_ = {"pick": "Pick a card first", "chat": "iMessage"}.get(stg, "All done. Hit Continue.")
+                st.chat_input(ph_, key=f"ci{i}", on_submit=submit, disabled=stg != "chat")
+            else:
+                st.chat_input("All done. Hit Continue." if done else "iMessage", key=f"ci{i}",
+                              on_submit=submit, disabled=done)
 
 
 def draft_html() -> str:
@@ -1282,7 +1629,112 @@ def left_launch() -> None:
     st.html(f'<div class="tile wt still draft">{landing_html(.42)}</div>')
 
 
-LEFTS = [left_inspire, left_draft, left_draft, left_draft, left_draft, left_prompt, left_launch]
+# ---- missions 2 to 7: the left side of the card ---------------------------------------------- #
+
+def student_site(w: int = 1100) -> str:
+    """The student's page, built only from what they typed or picked, in the style from mission 1.
+    Missing parts show as faint placeholders. After mission 6 it follows the layout they picked."""
+    t = dict(STYLES[ss.style or "Clean"])
+    pg = ss.page
+    if pg.get("dark"):
+        t.update(bg="#0B0C10", ink="#F2F3F5", sub="#9BA0AC", glow="")
+    accent = pg.get("accent") or t["accent"]
+    e = html.escape
+    al = "center" if t["center"] else "left"
+    mx = "margin-left:auto;margin-right:auto;" if t["center"] else ""
+    ph = "opacity:.35;"
+
+    def part(key, fallback):
+        v = pg.get(key)
+        return (e(v), "") if v else (fallback, ph)
+
+    head, hs = part("headline", "Your headline")
+    desc, ds = part("desc", "What it is, in one line")
+    sub, ss_ = part("sub", "How they get it")
+    btn, bs = part("button", "Your button")
+    if pg.get("stuck"):
+        for_html = f'For {e(pg.get("for_group", "").lower())}: &ldquo;{e(pg["stuck"])}&rdquo;'
+        fs = ""
+    else:
+        for_html, fs = "Who it's for", ph
+    kind = pg.get("proof_kind")
+    if pg.get("proof"):
+        pr = e(pg["proof"])
+        proof_html = {"quote": f"&ldquo;{pr}&rdquo;", "soon": f"Coming soon: {pr}"}.get(kind, pr)
+        ps = ""
+    else:
+        proof_html, ps = "Your proof", ph
+    block = lambda label, body, sty: (  # noqa: E731
+        f'<div style="flex:1;{t["feat"]}{sty}"><div style="color:{accent};font-size:13px;font-weight:700;'
+        f'margin-bottom:6px">{label}</div><div style="font-size:16px;line-height:1.4">{body}</div></div>')
+    layout = pg.get("layout") if pg.get("built") else None
+    parts = [("For", for_html, fs), ("Promise", sub, ss_), ("Proof", proof_html, ps)]
+    if layout == "One long scroll":
+        below = "".join(f'<div style="margin-top:14px">{block(a, b, c)}</div>' for a, b, c in parts)
+    elif layout == "Hero and a short story":
+        below = (f'<div style="max-width:720px;{mx}font-size:18px;line-height:1.6;color:{t["sub"]}">'
+                 f'<span style="{fs}">{for_html}.</span> <span style="{ss_}">{sub}.</span> '
+                 f'<span style="{ps}">{proof_html}</span></div>')
+    elif layout == "Hero and a list":
+        below = ('<ul style="margin:0 auto;max-width:720px;font-size:18px;line-height:1.8;padding-left:22px">'
+                 + "".join(f'<li style="{c}"><b style="color:{accent}">{a}:</b> {b}</li>' for a, b, c in parts) + "</ul>")
+    else:                                         # hero and three cards (also the draft before the build)
+        below = f'<div style="display:flex;gap:16px">{"".join(block(a, b, c) for a, b, c in parts)}</div>'
+    if layout in ("Hero and three cards", "One long scroll", "Hero and a short story", "Hero and a list") or not layout:
+        pass
+    return f"""<div style="width:{w}px;box-sizing:border-box;background:{t['glow']}{t['bg']};color:{t['ink']};
+      font-family:'Inter',system-ui,sans-serif;padding:26px 44px 40px">
+  <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px">
+    <b style="font-size:18px;font-family:{t['head']};font-weight:{max(t['hw'], 600)};opacity:.35">Your page</b>
+    <span style="color:{t['sub']}">&nbsp;</span></div>
+  <div style="text-align:{al};padding:40px 0 30px">
+    <div style="font-family:{t['head']};font-size:60px;font-weight:{t['hw']};letter-spacing:{t['ls']};line-height:1.04;max-width:760px;{mx}{hs}">{head}</div>
+    <div style="font-size:20px;line-height:1.45;max-width:620px;margin-top:14px;{mx}{ds}">{desc}</div>
+    <div style="font-size:17px;color:{t['sub']};line-height:1.5;max-width:600px;margin-top:10px;{mx}{ss_}">{sub}</div>
+    <div style="margin-top:24px"><span style="display:inline-block;background:{accent};color:#fff;padding:13px 26px;
+      border-radius:{t['radius']};font-size:16px;font-weight:700;{t['btn_extra']}{bs}">{btn}</span></div>
+  </div>
+  {below}
+</div>"""
+
+
+def live_url() -> str:
+    """Placeholder address until publishing is wired up."""
+    sid = ss.get("sid", "preview")[:6]
+    return f"learneai.site/p/{sid}"
+
+
+def left_mission(i: int) -> None:
+    st_ = mstate(i)
+    if st_["stage"] == "pick":
+        st.html("<style>.st-key-pickg [class*='st-key-tile_pick_']{transition:transform .45s cubic-bezier(.2,.8,.2,1),"
+                "opacity .45s ease,filter .45s ease;position:relative}"
+                ".st-key-pickg:has([class*='st-key-tile_pick_']:hover) [class*='st-key-tile_pick_']:not(:hover)"
+                "{transform:scale(.8);opacity:.5;filter:saturate(.6)}"
+                ".st-key-pickg [class*='st-key-tile_pick_']:hover{transform:scale(1.14);z-index:20}</style>")
+        with st.container(key="pickg"):
+            for n, col in grid(4, 2):
+                label = MISSIONS[i]["tiles"][n]
+                inner = (f'<div class="win"><div class="wbar"><i></i><i></i><i></i></div>'
+                         f'<div class="wview shot sm" style="display:flex;align-items:center;justify-content:center;'
+                         f'padding:0 14px;text-align:center;font-size:15px;font-weight:700;color:{NAVY};line-height:1.3">'
+                         f'{html.escape(label)}</div></div>'
+                         f'<div class="cap"><b>&nbsp;</b></div>')
+                with col:
+                    tile("pick", n, inner, st_["pick"] == n, m_pick, cls="wt")
+        return
+    win = window(live_url() if ss.page.get("live") else "yourpage.com", student_site(), .42, None,
+                 STYLES[ss.style or "Clean"]["bg"])
+    if i == 6 and ss.page.get("live"):
+        st.html(f'<div class="sofar">Live</div><div class="tile wt still draft">{win}</div>'
+                f'<div class="cap"><b>Your page is live</b>'
+                f'<a href="https://{live_url()}" target="_blank" rel="noopener">{live_url()} ↗</a></div>')
+    else:
+        st.html(f'<div class="sofar">Your page so far</div><div class="tile wt still draft">{win}</div>')
+
+
+
+LEFTS = [left_inspire] + [(lambda i=i: left_mission(i)) for i in range(1, 7)]
 
 
 
@@ -1292,8 +1744,16 @@ LEFTS = [left_inspire, left_draft, left_draft, left_draft, left_draft, left_prom
 
 
 def is_done(i: int) -> bool:
-    """Done once its questions are answered (or you've continued past it)."""
+    """Mission 1: done once its question is answered (or you've continued past it), as before.
+    Missions 2-7: done when all their exercises are done."""
+    if i >= 1:
+        return m_done(i)
     return i in ss.passed or chat_done(i)
+
+
+def unlocked(i: int) -> bool:
+    """No skipping ahead: a mission opens once every mission before it is done."""
+    return i <= 1 or all(is_done(k) for k in range(1, i))
 
 
 # noqa: E731
@@ -2634,7 +3094,9 @@ if ss.view == "map":
         ss.flights += 1
         time.sleep(ss.get("map_fly_secs", FLY_S) + 0.35)
         ss.view = "card"
+        save_progress()
         st.rerun()
+    save_progress()
     st.stop()
 
 
@@ -2701,7 +3163,13 @@ def nav_buttons() -> None:
     with st.container(horizontal=True, vertical_alignment="center", gap="small", key="nav"):
         if ss.step > 0:
             st.button("Back", on_click=go, args=(-1,), key="back")
-        if ss.step < len(STEPS) - 1:
+        if ss.step >= 1:
+            if ss.step < len(STEPS) - 1 or not m_done(ss.step):
+                st.button("Continue", type="primary", on_click=m_continue, args=(ss.step,), key="next",
+                          disabled=not m_can_continue(ss.step))
+            else:
+                st.button("Start over", on_click=lambda: ss.update(step=0), key="restart")
+        elif ss.step < len(STEPS) - 1:
             st.button("Continue", type="primary", on_click=go, args=(1,), key="next",
                       disabled=not chat_done(ss.step))
         else:
@@ -2711,7 +3179,7 @@ def nav_buttons() -> None:
 with left:
     with st.container(key="card"):
         # Invisible button covering the whole card: a click on empty space goes to the next step.
-        if ss.step < len(STEPS) - 1 and chat_done(ss.step):
+        if ss.step < len(STEPS) - 1 and (m_done(ss.step) if ss.step >= 1 else chat_done(ss.step)):
             st.button("Next", key="cardnext", on_click=go, args=(1,))
         # A fresh pane per step (and direction) so its slide-in plays on every change.
         ph = phase(ss.step)
@@ -2738,3 +3206,4 @@ with right:
 
 # The rail glide plays once per step change, not again on the next click inside the card.
 ss.rail_from = None
+save_progress()
