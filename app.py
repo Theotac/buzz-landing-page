@@ -2183,9 +2183,12 @@ def intro_html() -> str:
               "<path d='M-6 12 L-15 19 L-24 17'/><path d='M6 -12 L14 -20 L24 -19'/></g></svg>")
     return (f'<span class="rift">'
             f'<i class="crack" style="background-image:url(&quot;{svg_uri(cracks)}&quot;)"></i>'
-            f'<i class="tear"><b>✦</b><b>✦</b><b>✦</b></i>'
+            f'<i class="flash"></i><i class="ring"></i>'
+            f'<i class="tear"><i class="bhole"><i class="disk"></i><i class="core"></i></i><b>✦</b><b>✦</b><b>✦</b></i>'
+            f'<i class="dof"></i>'
             f'<span class="bzi"><img src="{sprite_uri("guy20")}" alt=""><img class="sal" src="{sprite_uri("salute20")}" alt=""></span>'
-            f'<span class="hello"><b>Hello there!</b>My name is Buzz and I will be your tour guide today.</span></span>')
+            f'<span class="hello"><span class="m1"><b>Hello there!</b>My name is Buzz and I will be your tour guide '
+            f'today.</span><span class="m2"><b>Ready?</b>Let\'s get started with Mission 1.</span></span></span>')
 
 
 INTRO_CSS = f"""
@@ -2195,13 +2198,46 @@ INTRO_CSS = f"""
 .hero.intro div.hbw.hbw {{ animation:hbwait {INTRO_T}s linear both !important; }}
 @keyframes hbwait {{ 0%,95% {{ opacity:0; }} 100% {{ opacity:1; }} }}
 .hero .rift {{ position:absolute; left:calc(100% + 26px); top:50%; width:0; height:0; z-index:40; pointer-events:none; }}
-.hero .rift .tear {{ position:absolute; left:-15px; top:-34px; width:30px; height:68px; border-radius:50%; overflow:hidden;
-  background:radial-gradient(ellipse at 50% 50%, #04060F 0 45%, #0B1433 70%, #1D3A5C 100%);
-  box-shadow:0 0 0 2px #68DCAF, 0 0 14px 4px rgba(104,220,175,.65), 0 0 40px 12px rgba(104,220,175,.25);
+.hero .rift .tear {{ position:absolute; left:-36px; top:-78px; width:72px; height:156px; border-radius:50%; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 50%, #04060F 0 40%, #0B1433 66%, #1D3A5C 100%);
+  box-shadow:0 0 0 3px #68DCAF, 0 0 22px 6px rgba(104,220,175,.7), 0 0 70px 22px rgba(104,220,175,.28),
+    inset 0 0 18px 4px rgba(104,220,175,.35);
   transform:scale(0,0); animation:tear {INTRO_T}s cubic-bezier(.3,0,.2,1) forwards; }}
+.hero .rift .bhole {{ position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; }}
+.hero .rift .bhole .disk {{ position:absolute; inset:-6px -18px; border-radius:50%;
+  background:conic-gradient(from 0deg, rgba(255,190,110,0) 0deg, #FFC27A 50deg, rgba(255,140,60,.15) 120deg,
+    #FFE2A8 200deg, rgba(255,160,80,.1) 280deg, rgba(255,190,110,0) 360deg);
+  transform:rotateX(70deg) rotate(0); filter:blur(1.5px); animation:bhspin 2.2s linear infinite; }}
+.hero .rift .bhole .core {{ position:absolute; left:50%; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px;
+  border-radius:50%; background:#000; box-shadow:0 0 0 2px rgba(255,210,150,.85), 0 0 14px 4px rgba(255,170,90,.6); }}
+@keyframes bhspin {{ to {{ transform:rotateX(70deg) rotate(360deg); }} }}
 .hero .rift .tear b {{ position:absolute; color:#fff; font-size:7px; font-weight:400; opacity:.85; }}
-.hero .rift .tear b:nth-child(1) {{ left:8px; top:14px; }} .hero .rift .tear b:nth-child(2) {{ left:17px; top:36px; font-size:5px; }}
-.hero .rift .tear b:nth-child(3) {{ left:10px; top:50px; font-size:6px; color:#68DCAF; }}
+.hero .rift .tear b:nth-of-type(1) {{ left:16px; top:22px; }} .hero .rift .tear b:nth-of-type(2) {{ left:46px; top:110px; font-size:5px; }}
+.hero .rift .tear b:nth-of-type(3) {{ left:22px; top:124px; font-size:6px; color:#68DCAF; }}
+/* a flash and a shockwave as it rips open */
+.hero .rift .flash {{ position:absolute; left:-110px; top:-110px; width:220px; height:220px; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,255,255,.95) 0 18%, rgba(104,220,175,.55) 40%, rgba(104,220,175,0) 70%);
+  opacity:0; animation:flash {INTRO_T}s ease-out forwards; }}
+@keyframes flash {{ 0%,20% {{ opacity:0; transform:scale(.3); }} 22% {{ opacity:1; transform:scale(1); }}
+  30%,100% {{ opacity:0; transform:scale(1.6); }} }}
+.hero .rift .ring {{ position:absolute; left:-60px; top:-60px; width:120px; height:120px; border-radius:50%;
+  border:3px solid #68DCAF; opacity:0; animation:ring {INTRO_T}s ease-out forwards; }}
+@keyframes ring {{ 0%,21.5% {{ opacity:0; transform:scale(.2); }} 22.5% {{ opacity:.9; }} 31%,100% {{ opacity:0; transform:scale(4.5); }} }}
+/* camera focus: everything behind Buzz and his message goes soft */
+.hero .rift .dof {{ position:absolute; left:-2400px; top:-1600px; width:4800px; height:3200px;
+  background:rgba(239,237,232,.28); -webkit-backdrop-filter:blur(0); backdrop-filter:blur(0); opacity:0;
+  animation:dof {INTRO_T}s ease forwards; }}
+@keyframes dof {{ 0%,25% {{ opacity:0; -webkit-backdrop-filter:blur(0); backdrop-filter:blur(0); }}
+  33%,82% {{ opacity:1; -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px); }}
+  90%,100% {{ opacity:0; -webkit-backdrop-filter:blur(0); backdrop-filter:blur(0); }} }}
+.hero.intro {{ z-index:60; }}
+body:has(.hero.intro) .st-key-banner, body:has(.hero.intro) .st-key-top {{ animation:barblur {INTRO_T}s ease forwards; }}
+@keyframes barblur {{ 0%,25% {{ filter:none; }} 33%,82% {{ filter:blur(5px); }} 90%,100% {{ filter:none; }} }}
+/* the heading shudders as space-time tears */
+.hero.intro {{ animation:shudder {INTRO_T}s linear; }}
+@keyframes shudder {{ 0%,19% {{ transform:none; }} 19.6% {{ transform:translate(-3px,1px); }} 20.2% {{ transform:translate(3px,-2px); }}
+  20.8% {{ transform:translate(-2px,2px); }} 21.4% {{ transform:translate(4px,0); }} 22% {{ transform:translate(-4px,-1px); }}
+  22.6% {{ transform:translate(2px,2px); }} 23.2% {{ transform:translate(-1px,-1px); }} 24%,100% {{ transform:none; }} }}
 @keyframes tear {{
   0.0% {{ transform:scale(0,0); }}
   4.3% {{ transform:scale(.06,.15); }}
@@ -2211,7 +2247,7 @@ INTRO_CSS = f"""
   17.2% {{ transform:scale(1.1,1.08); }}                     /* ...that rips wide open */
   19.4% {{ transform:scale(.95,1); }} 21.5%,87.1% {{ transform:scale(1,1); }}
   91.4% {{ transform:scale(.08,1); }} 95.7%,100.0% {{ transform:scale(0,0); }} }}
-.hero .rift .crack {{ position:absolute; left:-40px; top:-50px; width:80px; height:100px; background-size:100% 100%;
+.hero .rift .crack {{ position:absolute; left:-96px; top:-120px; width:192px; height:240px; background-size:100% 100%;
   opacity:0; animation:crack {INTRO_T}s ease forwards; filter:drop-shadow(0 0 3px rgba(104,220,175,.8)); }}
 @keyframes crack {{ 0.0%,14.3% {{ opacity:0; transform:scale(.6); }} 17.9% {{ opacity:1; transform:scale(1.05); }}
   21.5% {{ transform:scale(1); }} 84.2% {{ opacity:.8; }} 90.0%,100.0% {{ opacity:0; transform:scale(.7); }} }}
@@ -2223,10 +2259,11 @@ INTRO_CSS = f"""
 @keyframes bzsal {{ 0.0%,33.0% {{ opacity:0; }} 33.7%,71.3% {{ opacity:1; }} 72.0%,100.0% {{ opacity:0; }} }}
 @keyframes bzno {{ 0.0%,33.0% {{ opacity:1; }} 33.7%,71.3% {{ opacity:0; }} 72.0%,100.0% {{ opacity:1; }} }}
 @keyframes bzi {{
-  0.0%,17.2% {{ opacity:0; transform:translate(0,22px) scale(.15) rotate(0); }}
+  0.0%,17.2% {{ opacity:0; transform:translate(0,22px) scale(.15) rotate(360deg); }}
   17.9% {{ opacity:1; }}
-  22.2% {{ transform:translate(26px,-18px) scale(.9) rotate(14deg); }}       /* pops out of the rift... */
-  25.1% {{ transform:translate(40px,2px) scale(.75,.95) rotate(0); }}
+  22.2% {{ transform:translate(46px,-70px) scale(1.25) rotate(120deg); }}   /* shoots out of the rift, spinning... */
+  24.0% {{ transform:translate(70px,-30px) scale(1.1) rotate(20deg); }}
+  25.1% {{ transform:translate(74px,24px) scale(1.15,.7) rotate(0); }}       /* ...lands hard... */
   30.1% {{ transform:translate(96px,34px) scale(2.3) rotate(-3deg); }}      /* ...and grows big */
   32.3% {{ transform:translate(96px,38px) scale(2.45,2.15); }}
   34.4%,41.6% {{ transform:translate(96px,36px) scale(2.3); }}
@@ -2244,6 +2281,12 @@ INTRO_CSS = f"""
     0 9px 0 0 rgba(22,32,59,.14), 6px 6px 0 0 rgba(22,32,59,.14);
   transform-origin:0% 100%;
   opacity:0; animation:hello {INTRO_T}s cubic-bezier(.3,1.4,.5,1) forwards; white-space:normal; }}
+.hero .rift .hello {{ display:grid; }}
+.hero .rift .hello .m1, .hero .rift .hello .m2 {{ grid-area:1/1; }}
+.hero .rift .hello .m1 {{ animation:m1 {INTRO_T}s ease forwards; }}
+.hero .rift .hello .m2 {{ opacity:0; animation:m2 {INTRO_T}s ease forwards; }}
+@keyframes m1 {{ 0%,57% {{ opacity:1; transform:none; }} 60%,100% {{ opacity:0; transform:translateY(-6px); }} }}
+@keyframes m2 {{ 0%,59% {{ opacity:0; transform:translateY(6px); }} 62%,100% {{ opacity:1; transform:none; }} }}
 .hero .rift .hello b {{ display:block; font-size:19px; font-weight:800; margin-bottom:3px; letter-spacing:-.02em; }}
 .hero .rift .hello::after {{ content:""; position:absolute; left:-15px; bottom:12px; width:15px; height:15px;
   background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath d='M4 0h1v5H0V4h1V3h1V2h1V1h1z' fill='%2316203B'/%3E%3Cpath d='M4 1h1v3H1V3h1V2h1V1h1z' fill='%23fff'/%3E%3C/svg%3E");
@@ -2458,7 +2501,7 @@ st.html("""<style>
 .st-key-phone [data-testid="stChatInputSubmitButton"]:disabled { background:#D1D1D6 !important; }
 .st-key-card [data-testid="stColumn"] .title { font-size:36px !important; line-height:1.08 !important; }
 .sofar { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#8A857C; margin:6px 0 8px; }
-.tile.draft { max-height:300px; overflow:hidden; position:relative; transform-origin:30% 40%;
+.tile.draft { max-height:300px; overflow:hidden; position:relative; pointer-events:auto; transform-origin:30% 40%;
   transition:transform .45s cubic-bezier(.2,.8,.2,1), box-shadow .45s ease; }
 .tile.draft:hover { transform:scale(1.12); z-index:30;
   box-shadow:0 2px 6px rgba(22,32,59,.08), 0 24px 60px rgba(22,32,59,.22); }
