@@ -541,3 +541,52 @@ def _cruiser():
 
 PALETTE.update({"H": "#59627A", "h": "#8D96AC", "d": "#353C50"})
 SPRITES["cruiser"] = _cruiser()
+
+
+def _destroyer():
+    """An original wedge-shaped warship for the abduction: a long dagger hull pointing left, stepped decks at the
+    back, one command tower with a mast, mint engine glow and a tractor emitter underneath. 52 x 20 pixels."""
+    W, H = 52, 20
+    c = {}
+    for x in range(W - 3):                               # the dagger hull
+        top = round(12.4 - x * 8.4 / 46)
+        bot = round(12.6 + x * 4.6 / 48)
+        for y in range(top, bot + 1):
+            c[(y, x)] = "h" if y == top else ("d" if y >= bot - 1 else "H")
+    for x in range(14, 46, 8):                           # panel lines along the side
+        y = round(12.4 - x * 8.4 / 46) + 3
+        c[(y, x)] = c[(y, x + 1)] = c[(y, x + 2)] = "d"
+    for x0, x1, y0 in ((24, 47, 5), (31, 47, 3)):        # stepped decks
+        for x in range(x0, x1 + 1):
+            for y in range(y0, round(12.4 - x * 8.4 / 46) + 1):
+                c[(y, x)] = "h" if y == y0 else "H"
+    for x in range(37, 44):                              # command tower
+        for y in range(0, 3):
+            c[(y, x)] = "H"
+    for x in (38, 40, 42):
+        c[(1, x)] = "w"
+    for y in range(-2, 0):                               # mast (clipped to the sprite)
+        pass
+    for x in range(27, 46, 4):                           # deck lights
+        c[(4, x)] = "g"
+    for y in range(8, 17):                               # engines
+        c[(y, 49)] = "d"; c[(y, 50)] = "g" if y % 2 else "m"
+    for x in range(21, 29):                              # tractor emitter
+        c[(17, x)] = "d"
+        c[(18, x)] = "g"
+    out = [["."] * W for _ in range(H)]
+    for (y, x), col in c.items():
+        if 0 <= y < H and 0 <= x < W:
+            out[y][x] = col
+    res = [r[:] for r in out]
+    for y in range(H):
+        for x in range(W):
+            if out[y][x] != ".":
+                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    yy, xx = y + dy, x + dx
+                    if 0 <= yy < H and 0 <= xx < W and out[yy][xx] == ".":
+                        res[yy][xx] = "k"
+    return ["".join(r) for r in res]
+
+
+SPRITES["destroyer"] = _destroyer()
