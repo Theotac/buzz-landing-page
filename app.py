@@ -2193,17 +2193,17 @@ def _hero_css() -> str:
         fx, fy = x + 46, 268
         at(t + 3.6, fx, fy, rot=380, ease=io)                        # ...slower and slower, until it holds him
         t += 3.6
-        at(t + 1.4, fx + 3, fy - 5, rot=392, ease=io)                # floating, slowly turning towards it
-        at(t + 2.8, fx, fy, rot=400)
-        t += 2.8
+        at(t + .6, fx + 3, fy - 5, rot=392, ease=io)                # floating, slowly turning towards it
+        at(t + 1.2, fx, fy, rot=400)
+        t += 1.2
         mx, my = M1[0] + MW / 2 + 22, M1[1] - 78                    # the mirror's face, where he will hit it
-        dur, rot0 = 7.0, 400                                        # pulled in, quicker and quicker, spinning
+        dur, rot0 = 4.0, 400                                        # pulled in, quicker and quicker, spinning
         for j in range(1, 29):
             v = j / 28
             u = v ** 2.6
             at(t + dur * v, fx + (mx - fx) * u, fy + (my - fy) * u - 34 * math.sin(math.pi * u),
                1 + .3 * u, 1 - .18 * u, rot=rot0 + 760 * u ** 1.4)
-        FALL["mirror"] = t + dur - 2.0                               # the mirror appears just before he gets there
+        FALL["mirror"] = t + dur - 1.4                               # the mirror appears just before he gets there
         t += dur
         FALL["hit"] = t
         rhit = rot0 + 760
@@ -3181,7 +3181,7 @@ def _fall_css(F: dict, pc) -> str:
     T = lambda x, y, s, r=0: f"transform:translate({x:.0f}px,{y:.0f}px) rotate({r}deg) scale({s})"  # noqa: E731
     mf = [(mir - .01, f"opacity:0;{T(x1, y1 + 30, .1, -10)}"),
           (mir + .1, f"opacity:1;{T(x1, y1 + 20, .2, -8)};animation-timing-function:{eout}"),
-          (mir + 1.4, f"opacity:1;{T(x1, y1, 1.04, 1)}"), (mir + 2.0, f"opacity:1;{T(x1, y1, 1)}"),
+          (mir + .95, f"opacity:1;{T(x1, y1, 1.04, 1)}"), (mir + 1.3, f"opacity:1;{T(x1, y1, 1)}"),
           (hit, f"opacity:1;{T(x1, y1, 1)}"), (hit + .08, f"opacity:1;{T(x1 - 9, y1, 1, -3)}"),
           (hit + .25, f"opacity:1;{T(x1 + 5, y1, 1, 2)}"), (hit + .45, f"opacity:1;{T(x1 - 2, y1, 1)}"),
           (g0, f"opacity:1;{T(x1, y1, 1)};animation-timing-function:{io}"),
@@ -3196,7 +3196,7 @@ def _fall_css(F: dict, pc) -> str:
     css.append(kf("fmtilt", [(hit - .01, "transform:rotateX(-16deg)"), (hit + .1, "transform:rotateX(-30deg)"),
                              (hit + .5, "transform:rotateX(-6deg)"), (hit + 1.0, "transform:rotateX(-19deg)"),
                              (hit + 1.5, "transform:rotateX(-16deg)")]))
-    css.append(kf("fmflash", [(mir - .01, "opacity:0"), (mir + .3, "opacity:.9"), (mir + 1.4, "opacity:0"),
+    css.append(kf("fmflash", [(mir - .01, "opacity:0"), (mir + .3, "opacity:.9"), (mir + 1.2, "opacity:0"),
                               (hit - .01, "opacity:0"), (hit + .05, "opacity:.8"), (hit + .9, "opacity:0"),
                               (smash - .01, "opacity:0"), (smash + .04, "opacity:1"), (smash + 1.3, "opacity:0")]))
     # the twin: slowly there, the same size as him; then the grin, and it grows and grows into the glass
@@ -3875,7 +3875,7 @@ def _twinkles():
     import random
     rnd = random.Random(11)
     out = []
-    while len(out) < 42:
+    while len(out) < 14:
         x, y = rnd.uniform(STAR_L + 20, STAR_R - 60), rnd.uniform(20, MAP_H - 20)
         if all(abs(x - a) + abs(y - b) > 70 for a, b, *_ in out):
             out.append((x, y, rnd.uniform(0, 5), rnd.uniform(2.6, 5.2), rnd.choice([9, 11, 13, 16])))
@@ -3892,7 +3892,7 @@ def stars_html() -> str:
     rf = random.Random(23)
     flares = "".join(f'<b class="flare" style="left:{rf.uniform(STAR_L + 80, STAR_R - 120):.0f}px;'
                      f'top:{rf.uniform(40, MAP_H - 40):.0f}px;animation-delay:{d:.1f}s;'
-                     f'animation-duration:{rf.uniform(9, 13):.1f}s">✦</b>' for d in (1, 4, 6.5, 9, 11.5, 14))
+                     f'animation-duration:{rf.uniform(9, 13):.1f}s">✦</b>' for d in (3, 10))
     tw += flares
     return (f'<div class="stars"><i class="base" style="background-image:url(&quot;{star_tile("#8C92A0", .45)}&quot;)"></i>'
             f'<i class="tint" style="background-image:url(&quot;{star_tile("#3FCFA4", .55)}&quot;)"></i>'
