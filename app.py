@@ -2090,18 +2090,18 @@ def _hero_css() -> str:
         n = 12
         for i in range(1, n + 1):                               # down, rung by rung, at a cruise
             ya, yb = LAD_Y0 + (LAD_Y1 - LAD_Y0) * (i - 1) / n, LAD_Y0 + (LAD_Y1 - LAD_Y0) * i / n
-            at(t + .25, LAD_X, (ya + yb) / 2 - 3)
-            at(t + .5, LAD_X, yb)
-            t += .5
-        at(t + .4, LAD_X, LAD_Y1)
-        t_r = t + .2                                             # the moon swings down on its string
-        t += 1.6
+            at(t + .15, LAD_X, (ya + yb) / 2 - 3)
+            at(t + .3, LAD_X, yb)
+            t += .3
+        at(t + .3, LAD_X, LAD_Y1)
+        t_r = t                                                  # the moon swings down on its string
+        t += 1.3
         # he grabs the string under the ladder and slides down it, hands over his head, back to us
         sy_top, sy_low = LAD_Y1 + 14, HORN_Y - 22
-        backs.append((t, t + 2.1))
-        at(t + .3, LAD_X, sy_top)
-        at(t + 2.0, LAD_X, sy_low, ease="cubic-bezier(.45,0,.75,.6)")
-        t += 2.1
+        backs.append((t, t + 1.4))
+        at(t + .2, LAD_X, sy_top)
+        at(t + 1.3, LAD_X, sy_low, ease="cubic-bezier(.45,0,.75,.6)")
+        t += 1.4
         sx, sy = SEAT
         tx_, ty_ = TIP
         S_ = .56
@@ -2122,9 +2122,9 @@ def _hero_css() -> str:
         at(t + 2.0, tx_ + 2, hy + 2, S_, S_, rot=3)
         at(t + 2.3, tx_ + 2, hy, S_, S_)
         t += 2.3
-        backs.append((t_hang, t + .8)); t += .8                   # hangs there a moment...
-        backl.append((t, t + .9)); at(t + .9, tx_ + 2, hy, S_, S_); t += .9    # ...looks left...
-        backr.append((t, t + .9)); at(t + .9, tx_ + 2, hy, S_, S_); t += .9    # ...and right...
+        backs.append((t_hang, t + .5)); t += .5                   # hangs there a moment...
+        backl.append((t, t + .6)); at(t + .6, tx_ + 2, hy, S_, S_); t += .6    # ...looks left...
+        backr.append((t, t + .6)); at(t + .6, tx_ + 2, hy, S_, S_); t += .6    # ...and right...
         backs.append((t, t + 1.0))
         at(t + .6, tx_ + 2, hy - 18, S_, S_, ease="cubic-bezier(.5,0,.4,1)")   # ...pulls himself up...
         at(t + 1.0, tx_ - 4, ty_ - 1, S_, S_)
@@ -2136,17 +2136,17 @@ def _hero_css() -> str:
         px_ = 3 * S_                                             # one sprite pixel, on screen
         ax, ay = sx + 7 * px_, sy + 5 * px_                       # so his seat, not his feet, is on the moon
         at(t + .01, ax, ay, S_, S_)
-        for k_ in range(3):                                      # sits in profile, fishing, a slow sway
-            at(t + 1.1, ax, ay, S_, S_, rot=2, ease="ease-in-out")
-            at(t + 2.2, ax, ay, S_, S_, rot=-1.5, ease="ease-in-out")
-            t += 2.2
+        for k_ in range(2):                                      # sits in profile, fishing, a slow sway
+            at(t + .9, ax, ay, S_, S_, rot=2, ease="ease-in-out")
+            at(t + 1.8, ax, ay, S_, S_, rot=-1.5, ease="ease-in-out")
+            t += 1.8
         fish_ev.append((t_sit + .8, t - .3))
         sits.append((t_sit, t))
-        lies.append((t, t + 5.8))                               # then lies back in the curve, one knee up
+        lies.append((t, t + 3.2))                               # then lies back in the curve, one knee up
         lx, ly = sx + 3 * px_, sy + 7 * px_
         at(t + .01, lx, ly, S_, S_, rot=-8)
-        at(t + 5.8, lx, ly, S_, S_, rot=-8)
-        t += 5.8
+        at(t + 3.2, lx, ly, S_, S_, rot=-8)
+        t += 3.2
         sits.append((t, t + .5))
         at(t + .5, ax, ay, S_, S_)
         t += .5
@@ -2156,16 +2156,16 @@ def _hero_css() -> str:
         at(t + .3, sx, sy, .52, .66, ease=up)
         at(t + .85, LAD_X, sy_low, 1, 1)
         t += .9
-        backs.append((t, t + 2.4))
+        backs.append((t, t + 1.5))
         for k_ in range(1, 7):
-            at(t + .4 * k_, LAD_X, sy_low + (LAD_Y1 - sy_low) * k_ / 6 + (2 if k_ % 2 else 0))
-        t += 2.4
+            at(t + .25 * k_, LAD_X, sy_low + (LAD_Y1 - sy_low) * k_ / 6 + (2 if k_ % 2 else 0))
+        t += 1.5
         rope_ev.append((t_r, t + .3))
         for i in range(n - 1, -1, -1):                           # and up the ladder
             ya, yb = LAD_Y0 + (LAD_Y1 - LAD_Y0) * (i + 1) / n, LAD_Y0 + (LAD_Y1 - LAD_Y0) * i / n
-            at(t + .28, LAD_X, (ya + yb) / 2 - 4)
-            at(t + .55, LAD_X, yb)
-            t += .55
+            at(t + .16, LAD_X, (ya + yb) / 2 - 4)
+            at(t + .32, LAD_X, yb)
+            t += .32
         t = hop(t + .2, (LAD_X, LAD_Y0), (x0, y0), h=14)
         lad_ev.append((t_l, t))
         return t + .6
