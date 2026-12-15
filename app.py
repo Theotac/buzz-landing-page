@@ -8,6 +8,8 @@ Run:  python3 -m streamlit run app.py
 """
 
 import base64
+import json
+import os
 import math
 import html
 from pathlib import Path
@@ -231,7 +233,6 @@ for k, v in DEFAULTS.items():
 
 # Progress survives a refresh: each browser session gets an id in the URL, and its state is kept in
 # .progress/<id>.json next to the app (nothing leaves this computer).
-import json
 import uuid
 PROGRESS_DIR = Path(__file__).parent / ".progress"
 SAVED = ["step", "reached", "visited", "passed", "view", "log", "qi", "nudged", "style", "m", "page", "chat_t"]
@@ -719,6 +720,156 @@ def m_confirm(i: int) -> None:
     log.append(("bot", m_ask(i, 0)))
 
 
+# --------------------------------------------------------------------------- #
+# Buzz's brain. Every text the student sends first goes past this: if it's an answer to the open question, the
+# mission flow handles it as before. If it's anything else ("what's your name?", "dude", "tell me a joke"),
+# Buzz just texts back, short and dry, and steers back to the mission.
+# With an Anthropic API key (ANTHROPIC_API_KEY in .streamlit/secrets.toml or the environment) Claude does the
+# talking; without one, or if a call fails, a small offline brain covers the usual small talk.
+# --------------------------------------------------------------------------- #
+BUZZ_MODEL = "claude-opus-5-5"
+BUZZ_SYSTEM = """You are Buzz, a tiny pixel astronaut who texts with a student in an iMessage-style chat inside \
+LearnEAI's course "Build your first landing page". Over 7 missions (Inspire, Spark, Audience, Promise, Proof, \
+Prompt, Launch) you text the student one question at a time; their answers build their landing page on the left \
+of the screen.
+
+Each turn you get the recent chat and the question that is currently open. Decide what the student's newest \
+message is:
+- "answer": any attempt to answer the open question, even a short, vague or weak one. When unsure, pick "answer".
+- "chat": anything else: small talk, questions about you, questions about the course or the question, jokes, \
+reactions, random questions.
+
+For "answer", leave texts empty: the app replies itself.
+For "chat", write Buzz's reply as 1 to 3 separate text bubbles, the way people actually text:
+- Short. Usually a few words per bubble, never more than about 20. Sometimes one word ("yeah", "lol", "fair").
+- Lowercase is fine, light punctuation, no emojis (one at most, rarely), no hashtags.
+- Dry, quick, a little deadpan. Funny without trying hard. Never cringe: no forced slang, no "fellow kids" \
+energy, no exclamation-mark enthusiasm, no "great question!".
+- Actually answer what was asked. General questions are fine: answer them briefly and correctly, like a smart \
+friend would.
+- Your name is Buzz. You are a bot shaped like a small astronaut, and you say so if asked. You live in low orbit \
+above the student's landing page.
+- If they seem stuck or ask for help with the open question, give one concrete tip or example.
+- If they send a greeting or a one-word vibe ("dude", "yo", "bro"), match it in a word or two ("yeah", "yo", \
+"what's up"), nothing more.
+- Otherwise, for a longer exchange, the last bubble can gently steer back to the open question, short, not \
+repeating it word for word every time.
+- Never ask for or repeat personal details (phone numbers, addresses, emails, passwords). Keep it friendly and \
+safe for students."""
+BUZZ_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": ["answer", "chat"]},
+        "texts": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["kind", "texts"],
+    "additionalProperties": False,
+}
+
+
+@st.cache_resource
+def _buzz_client():
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        try:
+            key = st.secrets.get("ANTHROPIC_API_KEY")
+        except Exception:                        # no secrets file at all
+            key = None
+    if not key:
+        return None
+    try:
+        import anthropic
+        return anthropic.Anthropic(api_key=key, timeout=20.0, max_retries=1)
+    except Exception:
+        return None
+
+
+def _buzz_ai(log: list, ask: str):
+    """Ask Claude. Returns (kind, texts) or None when there's no key or the call fails."""
+    client = _buzz_client()
+    if client is None:
+        return None
+    lines = "\n".join(f"{'Student' if r == 'me' else 'Buzz'}: {t}" for r, t in log[-14:])
+    try:
+        resp = client.beta.messages.create(
+            model=BUZZ_MODEL,
+            max_tokens=2000,
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            system=BUZZ_SYSTEM,
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": BUZZ_SCHEMA}},
+            messages=[{"role": "user", "content": f"The open question: {ask}\n\nThe chat so far:\n{lines}\n\n"
+                                                  "Classify the student's last message and, if it's chat, reply as Buzz."}],
+        )
+        if resp.stop_reason != "end_turn":
+            return None
+        data = json.loads(next(b.text for b in resp.content if b.type == "text"))
+    except Exception:
+        return None
+    texts = [t.strip() for t in data.get("texts", []) if t and t.strip()][:3]
+    if data.get("kind") == "chat" and texts:
+        return "chat", texts
+    return "answer", []
+
+
+# the offline brain: (pattern, replies, steer back to the question?) - checked in order
+_SMALL_TALK = [
+    (r"^(dude|bro|bruh|man|mate|yo+|oi)[.!?]*$", [["yeah"], ["what's up"], ["yo"]], False),
+    (r"^(hi+|hey+|hello+|sup|wassup|what'?s up|hiya)\b.{0,12}$", [["yo"], ["hey"], ["hey hey"]], False),
+    (r"^(lol|lmao|haha+|hehe+|xd|😂+|💀+)[.!]*$", [["lol"], ["i'm hilarious, i know"], ["glad someone laughs at my stuff"]], False),
+    (r"^(thanks|thank you|thx|ty|cheers)\b", [["anytime"], ["of course"]], False),
+    (r"^(ok|okay|k|cool|nice|bet|sure|alright|fair)[.!]*$", [["cool"], ["👍"]], False),
+    (r"\b(your name|ur name|who are you|who r u|what are you)\b", [["buzz"], ["i'm buzz", "small astronaut, big opinions on landing pages"]], True),
+    (r"\b(are|r) (you|u) (a )?(bot|ai|robot|real|human|a person|chatgpt|claude)\b",
+     [["bot, technically", "a very good-looking one though"], ["100% bot", "shaped like an astronaut for morale"]], True),
+    (r"\bhow (are|r) (you|u)\b|\bhow'?s it going\b|\bhow you doing\b",
+     [["all good up here", "zero gravity, zero complaints"], ["good", "floating around, the usual"]], True),
+    (r"\b(how old|your age)\b", [["old enough to fly a rocket", "not old enough to rent a car"]], True),
+    (r"\b(where (are|r) (you|u)|where do (you|u) live)\b", [["low orbit", "right above your landing page", "the wifi's terrible"]], True),
+    (r"\b(who made|who built|who created) (you|u)\b", [["the LearnEAI crew", "they gave me a helmet and a job"]], True),
+    (r"\b(what can (you|u) do|what do (you|u) do|what is this|what's this|how does this work)\b",
+     [["i text you a question, you text back", "your page builds itself on the left", "7 missions and it's live"]], True),
+    (r"\b(joke|make me laugh|something funny)\b",
+     [["why did the landing page get dumped?", "too many pop-ups"],
+      ["my last joke went over everyone's head", "i was in orbit"],
+      ["i'd tell you a ux joke", "but if i have to explain it, it's bad ux"]], True),
+    (r"\b(i'?m bored|this is boring|boring)\b", [["fair", "4 more texts and you've built a website though"]], True),
+    (r"\b(i don'?t know|idk|no idea|dunno|help|i'?m stuck|stuck)\b",
+     [["no stress", "first thing that pops into your head is usually right"], ["go with your gut", "you can change it later"]], True),
+    (r"\b(love (you|u)|ily)\b", [["i know"], ["obviously"]], False),
+    (r"\b(shut up|stupid|dumb|you suck|u suck)\b", [["rude", "accurate though"], ["noted", "anyway"]], True),
+]
+_ASKY = re.compile(r"^(what|who|why|how|where|when|are|r|do|does|did|can|could|would|will|is|should|wanna|you)\b", re.I)
+
+
+def _buzz_offline(t: str, ask: str, n: int):
+    s = t.strip().lower()
+    for pat, options, steer in _SMALL_TALK:
+        if re.search(pat, s, re.I):
+            texts = list(options[n % len(options)])
+            break
+    else:
+        if not (s.endswith("?") and _ASKY.match(s)):
+            return None                           # looks like an answer: let the mission handle it
+        texts = [["good question", "i'm mostly a landing page guy though"],
+                 ["no idea tbh", "ask me about headlines"],
+                 ["above my pay grade", "and i get paid in stardust"]][n % 3]
+        steer = True
+    if steer:
+        texts.append(["anyway", "back to it", "so"][n % 3] + ": " + ask[0].lower() + ask[1:])
+    return texts
+
+
+def buzz_side_chat(log: list, ask: str):
+    """Buzz's replies when the student's last text isn't an answer to `ask`, else None."""
+    t = log[-1][1]
+    got = _buzz_ai(log, ask)
+    if got is not None:
+        kind, texts = got
+        return texts if kind == "chat" else None
+    return _buzz_offline(t, ask, len(log))
+
+
 def m_answer(i: int, t: str) -> None:
     st_ = mstate(i)
     t = (t or "").strip()
@@ -732,6 +883,10 @@ def m_answer(i: int, t: str) -> None:
     bit = private_bit(t)
     if bit:                                   # keep personal details off the page
         log.append(("bot", f"That has {bit} in it. Keep it off your page. Take it out and send it again."))
+        return
+    side = buzz_side_chat(log, m_ask(i, q))
+    if side:                                  # not an answer: Buzz just texts back
+        log.extend(("bot", x) for x in side)
         return
     fix = None if (i, q) in ss.nudged else spec["check"](t)
     if fix:                                   # one push-back per question, the second try goes through
@@ -840,6 +995,10 @@ def answer(i: int, t: str) -> None:
     q = CHAT[i][qi]
     ss.fresh = (i, len(log))                 # from here on, messages play in slowly, like a real chat
     log.append(("me", t))
+    side = buzz_side_chat(log, q["ask"]())
+    if side:
+        log.extend(("bot", x) for x in side)
+        return
     nudge = None if (i, qi) in ss.nudged else q["check"](t)
     if nudge:
         ss.nudged.add((i, qi))
@@ -1993,9 +2152,15 @@ def plat_th(u: float) -> float:
 PY = round(plat_xy(plat_uv(LP, 0)[0], .55)[1])  # his feet: a bit in front of the middle of the floor
 PLAT_BOX = (-180, 226, 1000, 470)               # the platform drawing's box: left, top, width, height
 CARD_T, DUEL_T = 14.0, 29.5
-# which episode the website plays: "blackhole" (he's swallowed, then comes back) or "battle" (the full one:
-# mirror, fight card and graveyard duel, also saved on the battle-episode branch and the full-battle tag)
-EPISODE = "blackhole"       # the fight card, and the duel after it
+# Buzz's big episode, once per loop after the moon trip. All three start the same way: he slips off the
+# heading, the page goes dark and a black hole pulls him in. Set EPISODE to the one the website plays:
+EPISODES = {
+    "blackhole": "Swallowed by the black hole; it implodes, the light comes back, he drops back in (~20s)",
+    "mirror": "A mirror throws him onto a 3D platform, his dark twin grins in the glass, he shoots it (~50s)",
+    "battle": "The mirror, then the twin climbs out: fight card, graveyard wand duel, white hole (~1m40s)",
+}
+EPISODE = "blackhole"
+assert EPISODE in EPISODES, f"EPISODE must be one of {list(EPISODES)}"
 BW = 72                         # astronaut sprite box (24x24 pixels of 3px); his feet are 6px above its bottom
 SLOW = 1.3                      # he cruises: every hop takes this much longer than a snappy one
 LAD_X, LAD_Y0, LAD_Y1 = 470, 14, 292      # a long ladder, straight down beside the 't' of 'first', past the text
@@ -2270,6 +2435,20 @@ def _hero_css() -> str:
         bst[-1] = (bst[-1][0], t + 1.1)
         at(t + 2.2, LP - 3, PY, FS, FS, ease="ease-out")
         t += 2.2
+        if EPISODE == "mirror":                                      # the end: the dark lifts, back up he goes
+            FALL["light"] = t + .4
+            at(t + 3.4, LP - 3, PY, FS, FS)
+            t += 3.4
+            tx_ = 264
+            ty_ = SPOT[tx_][1]
+            at(t + .3, LP - 3, PY, 1.15 * FS, .8 * FS)
+            at(t + .55, LP - 3, PY, .9 * FS, 1.15 * FS, ease=up)
+            at(t + 1.7, (LP + tx_) / 2, -70, 1, 1, ease=down)
+            at(t + 2.6, tx_, ty_, 1.16, .82)
+            at(t + 2.85, tx_, ty_)
+            lands.append((tx_, t + 2.6))
+            FALL["plat_off"] = t + 1.2
+            return t + 2.85, tx_
         FALL["devil"] = t + .6                                       # it's calm... then the twin climbs back out
         at(t + 2.2, LP - 3, PY, FS, FS)                              # of the broken mirror, in red smoke
         at(t + 2.5, LP - 1, PY, .92 * FS, 1.06 * FS)                 # Buzz flinches
@@ -3853,7 +4032,7 @@ def _duel_css(F: dict, pc) -> str:
 
 
 def duel_html() -> str:
-    if EPISODE == "blackhole":
+    if EPISODE != "battle":
         return ""
     import random as _r
     rnd = _r.Random(8)
