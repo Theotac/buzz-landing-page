@@ -1992,7 +1992,10 @@ def plat_th(u: float) -> float:
 
 PY = round(plat_xy(plat_uv(LP, 0)[0], .55)[1])  # his feet: a bit in front of the middle of the floor
 PLAT_BOX = (-180, 226, 1000, 470)               # the platform drawing's box: left, top, width, height
-CARD_T, DUEL_T = 14.0, 29.5       # the fight card, and the duel after it
+CARD_T, DUEL_T = 14.0, 29.5
+# which episode the website plays: "blackhole" (he's swallowed, then comes back) or "battle" (the full one:
+# mirror, fight card and graveyard duel, also saved on the battle-episode branch and the full-battle tag)
+EPISODE = "blackhole"       # the fight card, and the duel after it
 BW = 72                         # astronaut sprite box (24x24 pixels of 3px); his feet are 6px above its bottom
 SLOW = 1.3                      # he cruises: every hop takes this much longer than a snappy one
 LAD_X, LAD_Y0, LAD_Y1 = 470, 14, 292      # a long ladder, straight down beside the 't' of 'first', past the text
@@ -2196,6 +2199,21 @@ def _hero_css() -> str:
         at(t + .6, fx + 3, fy - 5, rot=392, ease=io)                # floating, slowly turning towards it
         at(t + 1.2, fx, fy, rot=400)
         t += 1.2
+        if EPISODE == "blackhole":                                  # swallowed whole, then back after a while
+            dur = 4.0
+            for j in range(1, 29):
+                v = j / 28
+                u = v ** 2.6
+                at(t + dur * v, fx + (BH[0] - fx) * u, fy + (BH[1] - fy) * u - 40 * math.sin(math.pi * u),
+                   1 - .92 * u, 1 - .92 * u, op=1 if v < .93 else 0, rot=400 + 1100 * u ** 1.4)
+            t += dur
+            FALL.update(short=True, hit=t + .1, collapse=t + 1.8)     # it gulps him down... then implodes
+            FALL["light"] = FALL["collapse"] + 1.0                     # the dark lifts; the page is empty
+            t = FALL["light"] + 6.0                                    # ...for a while
+            at(t, BH[0], BH[1], .08, .08, op=0)
+            tx_ = 264
+            t = drop(t, tx_)                                           # and he drops back in from the sky
+            return t, tx_
         mx, my = M1[0] + MW / 2 + 22, M1[1] - 78                    # the mirror's face, where he will hit it
         dur, rot0 = 4.0, 400                                        # pulled in, quicker and quicker, spinning
         for j in range(1, 29):
@@ -3068,9 +3086,7 @@ def _fall_css(F: dict, pc) -> str:
                 + f"100%{{{frames[-1][1]}}}}}")
 
     anim = lambda name, extra="": f"animation:{name} {HOP_T}s linear infinite{extra}"  # noqa: E731
-    dk, bh, lt, hit = F["dark"], F["bh"], F["light"], F["hit"]
-    mir, (g0, g1), refl, grin, (w0, w1) = F["mirror"], F["glide"], F["refl"], F["grin"], F["grow"]
-    shot, smash, p0, p1, land, col = F["shot"], F["smash"], F["plat"], F["plat_off"], F["land"], F["collapse"]
+    dk, bh, lt, hit, col = F["dark"], F["bh"], F["light"], F["hit"], F["collapse"]
     io, ein, eout = "ease-in-out", "cubic-bezier(.55,0,.9,.4)", "cubic-bezier(.1,.6,.3,1)"
     css = ["div.hero.hero{z-index:9500}"]
 
@@ -3148,6 +3164,11 @@ def _fall_css(F: dict, pc) -> str:
         f"filter:blur(.5px);{anim('fxstreak')}}}"
         f".hero .fbx .speed{{width:1400px;height:1400px;margin:-700px 0 0 -700px;opacity:0;"
         f"background:url(\"{_speed_svg()}\") center/100% 100%;{anim('fxspeed')}}}")
+
+    if F.get("short"):                              # the website's version: only the dark and the black hole
+        return "".join(css)
+    mir, (g0, g1), refl, grin, (w0, w1) = F["mirror"], F["glide"], F["refl"], F["grin"], F["grow"]
+    shot, smash, p0, p1, land = F["shot"], F["smash"], F["plat"], F["plat_off"], F["land"]
 
     # the platform: spreads out from where he'll land just before he gets there; the floor cracks under his feet
     bxp = (LP - PLAT_BOX[0]) / PLAT_BOX[2] * 100
@@ -3316,6 +3337,12 @@ def _fall_css(F: dict, pc) -> str:
 
 
 def fall_html() -> str:
+    if EPISODE == "blackhole":
+        return _fall_html_full().split('<div class="fplat">')[0]
+    return _fall_html_full()
+
+
+def _fall_html_full() -> str:
     stars = "".join(f'<b style="--a:{a}deg;--r:{r}px;animation-delay:{d:.1f}s">✦</b>'
                     for a, r, d in [(0, 300, 0), (40, 260, 1.3), (95, 320, 2.6), (140, 280, .7), (185, 310, 3.4),
                                     (230, 270, 1.9), (275, 330, .3), (320, 290, 2.9), (65, 350, 3.8), (210, 340, 1.1)])
@@ -3826,6 +3853,8 @@ def _duel_css(F: dict, pc) -> str:
 
 
 def duel_html() -> str:
+    if EPISODE == "blackhole":
+        return ""
     import random as _r
     rnd = _r.Random(8)
     sparks = "".join(f'<i style="--r:{rnd.uniform(0, 360):.0f}deg;--d:{rnd.uniform(40, 110):.0f}px;'
