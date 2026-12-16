@@ -1,4 +1,4 @@
-"""Tiny pixel-art icons for the exercise tiles, drawn as character grids and rendered to SVG.
+"""THE DRAWINGS: Buzz, his rocket, the moon and the little icons, as pixel art.
 
 Each sprite is a list of rows; every character is one pixel, coloured by PALETTE ('.' is empty).
 """
@@ -757,3 +757,18 @@ def tight_uri(name: str) -> str:
                     for y, r in enumerate(rows) for x, c in enumerate(r) if c in PALETTE)
     svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {len(rows[0])} {len(rows)}' shape-rendering='crispEdges'>{rects}</svg>"
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def svg_uri(raw: str) -> str:
+    return "data:image/svg+xml;utf8," + raw.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+
+
+def star_tile(color: str, op: float) -> str:
+    """One 18px tile of a staggered lattice of tiny four-point stars (like laurence.com's diamonds)."""
+    shapes = []
+    for cx, cy, r in [(9, 9, 3.2), (0, 0, 2.2), (18, 0, 2.2), (0, 18, 2.2), (18, 18, 2.2)]:
+        q = r * .22
+        shapes.append(f"<path d='M{cx} {cy - r} L{cx + q} {cy - q} L{cx + r} {cy} L{cx + q} {cy + q} L{cx} {cy + r} "
+                      f"L{cx - q} {cy + q} L{cx - r} {cy} L{cx - q} {cy - q}Z' fill='{color}' fill-opacity='{op}'/>")
+    svg = "<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18'>" + "".join(shapes) + "</svg>"
+    return "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")

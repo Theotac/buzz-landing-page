@@ -1,10 +1,78 @@
 # Buzz: build your first landing page
 
-A Streamlit design sample for a LearnEAI-style course. Buzz, a pixel astronaut, guides a student through
-7 short missions (Inspire, Spark, Audience, Promise, Proof, Prompt, Launch). The student answers in an
-iMessage-style chat and their landing page builds itself next to it.
+A small website that teaches students to build their first landing page. **Buzz**, a pixel astronaut, texts them
+through **7 short missions**. They answer in the chat, and their page builds itself next to it.
 
-## Run it
+**Try it:** https://learneaiwithbuzz.streamlit.app
+
+## How it works
+
+```
+   OVERVIEW                  EXERCISES                                  THE RESULT
+   pick a mission     →      Buzz asks, you answer in the chat    →     your page, live
+   on the roadmap            (one card per mission)
+```
+
+The 7 missions are the backbone. Everything in this project hangs on them:
+
+| # | Mission | The question | What the student gets out of it |
+|---|---|---|---|
+| 1 | Inspire | Which style feels like you? | A look for the page |
+| 2 | Spark | What kind of page is this? | An idea |
+| 3 | Audience | Who is it for? | Someone to write for |
+| 4 | Promise | What's the promise? | A headline and a button |
+| 5 | Proof | What proof do you have? | A reason to believe it |
+| 6 | Prompt | How should the page be laid out? | A clear brief for an AI |
+| 7 | Launch | Where do you send it first? | A first visitor |
+
+## Where is what?
+
+```
+app.py              START HERE. Puts the whole website together, in 8 chapters
+settings.py         THE SWITCHES. Change how the website behaves, one line each
+
+missions/           WHAT IT SAYS
+  words.py            the missions, the ideas and the example answers
+  pictures/           screenshots of the 4 example websites in mission 1
+
+buzz/               BUZZ, THE ASTRONAUT
+  drawings.py         the pixel drawings: Buzz, his rocket, the moon, the icons
+  show.py             what he does on the overview: says hello, hops, flies, falls
+  show_mirror.py      the scene with the mirror and his dark twin
+  show_battle.py      the scene with the wand battle
+  stage.py            how long each scene takes, and where everything stands
+
+looks/              HOW IT LOOKS
+  style.py            colours, fonts, boxes and buttons
+  sizes.py            how big things are and where they sit
+  ripple.py           the background rippling when you hover over a mission
+```
+
+The rest is housekeeping: `requirements.txt` (what to install), `.streamlit/` (theme colours) and `.github/`
+(visits the live site every few hours so it doesn't fall asleep).
+
+## I want to change...
+
+| ...this | Go to |
+|---|---|
+| the missions' names, the ideas or the example answers | `missions/words.py` |
+| what Buzz asks in the missions | `app.py`, chapters 2 and 3 |
+| how Buzz chats | `app.py`, chapter 4 |
+| which scene Buzz plays on the overview | `settings.py`, `EPISODE` |
+| whether you can skip ahead to any mission | `settings.py`, `DEMO_OPEN` |
+| the pixel font on the mission cards | `settings.py`, `PIXEL_FONT` |
+| colours, fonts and boxes | `looks/style.py` |
+| how Buzz is drawn | `buzz/drawings.py` |
+
+Buzz has 3 scenes to choose from. They all start with him slipping off the heading into the dark:
+
+| `EPISODE` | What happens | Length |
+|---|---|---|
+| `"blackhole"` | A black hole swallows him, and a bit later he drops back in | 20 seconds |
+| `"mirror"` | He meets his dark twin in a mirror | 50 seconds |
+| `"battle"` | The twin climbs out and they fight with wands | 1 min 40 |
+
+## Run it on your computer
 
 ```
 pip install -r requirements.txt
@@ -13,54 +81,19 @@ streamlit run app.py --server.port 8517
 
 Then open http://localhost:8517.
 
-To give Buzz his full AI chat (Claude), add your Anthropic API key to `.streamlit/secrets.toml`:
+**Optional, a smarter Buzz:** with an Anthropic API key, Buzz can talk about anything. Without one he still handles
+small talk. Put this line in `.streamlit/secrets.toml` (it's never uploaded), or on Streamlit Cloud under
+Settings → Secrets:
 
 ```
 ANTHROPIC_API_KEY = "..."
 ```
 
-On Streamlit Cloud, paste the same line into the app's Settings → Secrets. The secrets file is not committed.
-Without a key Buzz still handles the usual small talk with a built-in set of replies.
+## Versions
 
-Or use the live version: https://learneaiwithbuzz.streamlit.app
-
-## Files
-
-- `app.py`: the whole app (overview page with the animated rocket and Buzz, the mission cards, the chat).
-- `pixel_art.py`: the pixel sprites (Buzz, rocket, moon, ships, icons).
-- `inspo/`: screenshots of the four example sites shown in mission 1.
-- `.streamlit/config.toml`: theme colours.
-
-## Buzz's episodes
-
-Once per loop on the overview, after his trip to the moon, Buzz has a big episode. They all start the same
-way: he slips off the heading, the page goes dark and a black hole pulls him in. One line in `app.py` picks
-which one the website plays:
-
-```python
-EPISODE = "blackhole"
-```
-
-| Episode | What happens | Length |
-|---|---|---|
-| `blackhole` | He's swallowed, the hole implodes, the light comes back and he drops back in | ~20s |
-| `mirror` | A mirror throws him onto a 3D platform, his dark twin grins in the glass, he shoots it | ~50s |
-| `battle` | The mirror, then the twin climbs out: fight card, graveyard wand duel, white hole | ~1m40s |
-
-The live site plays `blackhole`.
-
-## Demo mode
-
-`DEMO_OPEN = True` in `app.py` opens every mission straight away. Set it to `False` to make students go in order.
-
-## Branches and tags
-
-- `main` is the live site: Streamlit Cloud deploys from it. All three episodes live here, switched by `EPISODE`.
-- Tags mark versions worth keeping:
-  - `full-battle`: the day the full battle was the website's episode.
-  - `episodes-v1`: the first version with all three episodes behind the switch.
-  - `cameron-inside-job-safe-version`: **CAMERON INSIDE JOB SAFE VERSION**, the polished version to fall back to.
-- `cameron-inside-job-daring` is **CAMERON INSIDE JOB daring**: the bolder version, built on top of the safe one. It doesn't touch the live site until it's merged into `main`.
-- New work goes on a branch off `main` and merges back when it's ready.
-
-Progress is saved per browser session in a local `.progress/` folder (not committed).
+| Name | What it is |
+|---|---|
+| `main` | The live website |
+| `cameron-inside-job-daring` | The newest, bolder version. It goes live once it's merged into `main` |
+| `cameron-inside-job-safe-version` (tag) | The calm version to fall back to |
+| `episodes-v1`, `full-battle` (tags) | Older versions worth keeping |
