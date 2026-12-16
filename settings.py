@@ -12,3 +12,10 @@ EPISODES = {
 }
 EPISODE = "blackhole"
 assert EPISODE in EPISODES, f"EPISODE must be one of {list(EPISODES)}"
+
+# The pixel font on the mission cards: for the titles, and for the small numbers above them.
+PIXEL_FONTS = {
+    "geist": ("'Geist Pixel'", "'Geist Pixel'"),          # cleaner and sharper, drawn by Vercel
+    "pixelify": ("'Pixelify Sans'", "Silkscreen"),         # rounder and more playful
+}
+PIXEL_FONT = "geist"

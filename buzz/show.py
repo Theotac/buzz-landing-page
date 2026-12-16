@@ -11,7 +11,7 @@ from buzz.stage import (
     ABDUCT_T, BH, BW, CARD_T, DEP, DUEL_T, FLY_T, FS, HOP_T, HORN_Y, HOV_X, HOV_Y, IMP, INTRO_T, LAD_X, LAD_Y0,
     LAD_Y1, LP, M1, MOON_L, MOON_S, MW, PAD, PULL_DY, PULL_T, PY, RK_S, RK_X, RK_Y, SEAT, SLOW, SPOT, STAND_Y,
     STEPS_XY, STEP_W, TIP)
-from looks.sizes import MAP_H, MINT, STAR_L, STAR_R
+from looks.sizes import MAP_H, MINT, PIX_CORNERS, STAR_L, STAR_R
 from settings import EPISODE
 
 def _hero_css() -> str:
@@ -957,7 +957,7 @@ def intro_html() -> str:
             f'<span class="bzi"><img src="{sprite_uri("guy20")}" alt=""><img class="sal" src="{sprite_uri("salute20")}" alt=""></span>'
             f'<span class="hello"><span class="bub"><span class="m1"><span class="hi">Hello there!</span> My name is Buzz '
             f'and I will be your tour guide today</span><span class="m2">Let\'s get started with '
-            f'<span class="mm">Mission 1</span></span></span><i class="tail"></i></span></span>')
+            f'<span class="mm"><b></b><small>Mission 1</small>Inspire</span></span></span><i class="tail"></i></span></span>')
 
 
 INTRO_CSS = f"""
@@ -1008,19 +1008,21 @@ INTRO_CSS = f"""
   33%,82% {{ opacity:1; -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px); }}
   90%,100% {{ opacity:0; -webkit-backdrop-filter:blur(0); backdrop-filter:blur(0); }} }}
 .hero.intro {{ z-index:60; }}
+/* the mission 1 card is soft like the rest, until Buzz says "Mission 1": then it turns sharp and lights up */
 body:has(.hero.intro) .stop.s0 {{ animation:m1focus {INTRO_T}s ease forwards; }}
+body:has(.hero.intro) .stop.s0 .sh {{ animation:m1ring {INTRO_T}s ease forwards; }}
 @keyframes m1focus {{
-  0%,57% {{ z-index:1; transform:translate(-50%,-50%); }}
-  58% {{ z-index:80; }}
-  62% {{ z-index:80; transform:translate(-50%,-50%) scale(1.14);
-         box-shadow:0 0 0 3px #68DCAF, 0 0 24px 8px rgba(104,220,175,.55), 0 18px 44px rgba(22,32,59,.22); }}
-  70% {{ z-index:80; transform:translate(-50%,-50%) scale(1.1);
-         box-shadow:0 0 0 3px #68DCAF, 0 0 34px 14px rgba(104,220,175,.45), 0 18px 44px rgba(22,32,59,.22); }}
-  78% {{ z-index:80; transform:translate(-50%,-50%) scale(1.14);
-         box-shadow:0 0 0 3px #68DCAF, 0 0 24px 8px rgba(104,220,175,.55), 0 18px 44px rgba(22,32,59,.22); }}
-  86% {{ z-index:80; transform:translate(-50%,-50%) scale(1.1);
-         box-shadow:0 0 0 3px #68DCAF, 0 0 30px 10px rgba(104,220,175,.4), 0 18px 44px rgba(22,32,59,.2); }}
-  95%,100% {{ z-index:1; transform:translate(-50%,-50%); }} }}
+  0%,55.9% {{ z-index:1; transform:translate(-50%,-50%); box-shadow:0 0 0 0 rgba(104,220,175,0); }}
+  56% {{ z-index:9600; transform:translate(-50%,-50%); box-shadow:0 0 0 0 rgba(104,220,175,0); }}
+  59.5% {{ z-index:9600; transform:translate(-50%,-50%) scale(1.22); box-shadow:0 0 60px 26px rgba(104,220,175,.85); }}
+  70% {{ z-index:9600; transform:translate(-50%,-50%) scale(1.16); box-shadow:0 0 46px 16px rgba(104,220,175,.6); }}
+  78% {{ z-index:9600; transform:translate(-50%,-50%) scale(1.2); box-shadow:0 0 60px 26px rgba(104,220,175,.85); }}
+  85% {{ z-index:9600; transform:translate(-50%,-50%) scale(1.16); box-shadow:0 0 46px 16px rgba(104,220,175,.6); }}
+  94% {{ z-index:9600; transform:translate(-50%,-50%); box-shadow:0 0 0 0 rgba(104,220,175,0); }}
+  95%,100% {{ z-index:1; transform:translate(-50%,-50%); box-shadow:0 0 0 0 rgba(104,220,175,0); }} }}
+@keyframes m1ring {{ 0%,56% {{ inset:0; transform:translate(0,6px); background:rgba(22,32,59,.26); }}
+  59.5%,85% {{ inset:-6px; transform:translate(0,0); background:#68DCAF; }}
+  94%,100% {{ inset:0; transform:translate(0,6px); background:rgba(22,32,59,.26); }} }}
 body:has(.hero.intro) .st-key-banner, body:has(.hero.intro) .st-key-top {{ animation:barblur {INTRO_T}s ease forwards; }}
 @keyframes barblur {{ 0%,25% {{ filter:none; }} 33%,82% {{ filter:blur(5px); }} 90%,100% {{ filter:none; }} }}
 /* the heading shudders as space-time tears */
@@ -1066,20 +1068,31 @@ body:has(.hero.intro) .st-key-banner, body:has(.hero.intro) .st-key-top {{ anima
   97.1%,100.0% {{ transform:translate(-60px,-400px) scale(1); opacity:0; }} }}
 /* a pixel speech bubble: stepped round corners and a stepped tail, one navy pixel outline around both */
 .hero .rift .hello {{ position:absolute; left:158px; bottom:96px; transform-origin:0% 100%; white-space:normal;
-  filter:drop-shadow(3px 0 0 #16203B) drop-shadow(-3px 0 0 #16203B) drop-shadow(0 3px 0 #16203B) drop-shadow(0 -3px 0 #16203B)
-    drop-shadow(0 10px 16px rgba(22,32,59,.18));
+  border-radius:9px; box-shadow:0 13px 18px rgba(22,32,59,.2);
   opacity:0; animation:hello {INTRO_T}s cubic-bezier(.3,1.4,.5,1) forwards; }}
-.hero .rift .hello .bub {{ display:grid; background:#fff; color:#16203B; padding:22px 28px 23px;
-  font-size:22px; line-height:1.4; letter-spacing:-.005em; clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px),0 6px,3px 6px,3px 3px,6px 3px); }}
-.hero .rift .hello .tail {{ position:absolute; left:16px; bottom:-18px; width:21px; height:21px; background:#fff;
+.hero .rift .hello .bub {{ position:relative; display:grid; color:#16203B; padding:22px 28px 23px;
+  font-size:22px; line-height:1.4; letter-spacing:-.005em; }}
+.hero .rift .hello .bub::before, .hero .rift .hello .bub::after {{ content:""; position:absolute; inset:0; z-index:-1; background:#fff;
+  clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px),0 6px,3px 6px,3px 3px,6px 3px); }}
+.hero .rift .hello .bub::before {{ inset:-3px; z-index:-2; background:#16203B; }}
+.hero .rift .hello .tail {{ position:absolute; left:16px; bottom:-18px; width:21px; height:21px; }}
+.hero .rift .hello .tail::before, .hero .rift .hello .tail::after {{ content:""; position:absolute; inset:0; z-index:-1; background:#fff;
   clip-path:polygon(0 0,21px 0,21px 3px,18px 3px,18px 6px,15px 6px,15px 9px,12px 9px,12px 12px,9px 12px,9px 15px,6px 15px,6px 18px,3px 18px,3px 21px,0 21px); }}
+.hero .rift .hello .tail::before {{ inset:-3px; z-index:-2; background:#16203B; clip-path:polygon(0 0,27px 0,27px 9px,24px 9px,24px 12px,21px 12px,21px 15px,18px 15px,18px 18px,15px 18px,15px 21px,12px 21px,12px 24px,9px 24px,9px 27px,0 27px); }}
 .hero .rift .hello .m1, .hero .rift .hello .m2 {{ grid-area:1/1; }}
 .hero .rift .hello .m1 {{ width:360px; animation:m1 {INTRO_T}s ease forwards; }}
-.hero .rift .hello .m2 {{ align-self:center; white-space:nowrap; opacity:0; animation:m2 {INTRO_T}s ease forwards; }}
+.hero .rift .hello .m2 {{ align-self:center; display:flex; align-items:center; gap:14px; white-space:nowrap; opacity:0; animation:m2 {INTRO_T}s ease forwards; }}
 @keyframes m1 {{ 0%,57% {{ opacity:1; transform:none; }} 60%,100% {{ opacity:0; transform:translateY(-6px); }} }}
 @keyframes m2 {{ 0%,59% {{ opacity:0; transform:translateY(6px); }} 62%,100% {{ opacity:1; transform:none; }} }}
 .hero .rift .hello .hi {{ font-weight:800; }}
-.hero .rift .hello .mm {{ font-weight:700; color:#227E65; background:rgba(104,220,175,.22); padding:0 4px; }}
+/* "Mission 1" is a small copy of the mission 1 card on the roadmap */
+.hero .rift .hello .mm {{ flex:1; position:relative; isolation:isolate; margin:-3px 0 3px; padding:9px 12px 10px; text-align:center;
+  font:600 20px/1.2 var(--pixel); font-variant-ligatures:none; letter-spacing:0; color:#16203B; }}
+.hero .rift .hello .mm small {{ display:block; font:400 11px/14px var(--pixel-small); color:#8A90A0; }}
+.hero .rift .hello .mm::before, .hero .rift .hello .mm::after, .hero .rift .hello .mm b {{ content:""; position:absolute; inset:0; z-index:-1;
+  background:#16203B; clip-path:{PIX_CORNERS}; }}
+.hero .rift .hello .mm::after {{ inset:3px; background:#fff; }}
+.hero .rift .hello .mm b {{ z-index:-2; background:rgba(22,32,59,.26); transform:translate(0,6px); }}
 @keyframes hello {{ 0.0%,31.5% {{ opacity:0; transform:scale(.4) translateY(10px); }} 35.1% {{ opacity:1; transform:none; }}
   82.8% {{ opacity:1; transform:none; }} 86.4%,100.0% {{ opacity:0; transform:scale(.85) translateY(6px); }} }}
 """

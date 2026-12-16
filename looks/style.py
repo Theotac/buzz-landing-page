@@ -1,12 +1,17 @@
 """HOW IT LOOKS: every colour, font, box, button and hover effect on the website (CSS)."""
 
 import math
+import random
 
 from looks.ripple import FRAMES as RIP_N, PX as RIP_PX, ripple_strip
 from looks.sizes import (
     CARD_H, CHIP_H, CHIP_W, CHIP_Y, LOOP_S, MAP_H, MAP_W, MINT, MINT_DARK, NAVY, NODE_ON_URI, NODE_URI,
     PIX_CORNERS, RIP_H, RIP_W, RR_H, RR_W, STOPS, STOP_H, STOP_W, TICK_URI)
 from missions.words import STEPS
+from settings import PIXEL_FONT, PIXEL_FONTS
+
+RAIN_W, RAIN_H = STOP_W + 72, STOP_H + 132      # the patch around a card where the diamonds fall
+
 
 def _stairs(rx: float, ry: float, n: int = 9) -> str:
     """An oval with a staircase edge, as a clip-path (radii in % of the box), so the ripple opens in blocks."""
@@ -18,14 +23,30 @@ def _stairs(rx: float, ry: float, n: int = 9) -> str:
     return "polygon(" + ",".join(f"{50 + x * rx:.1f}% {50 + y * ry:.1f}%" for x, y in pts) + ")"
 
 
+def _rain_uri(seed: int) -> str:
+    """A tile of little pixel diamonds on their way down, each with a tail that fades out above it."""
+    rnd = random.Random(seed)
+    cols = rnd.sample(range(RAIN_W // 12), 6)
+    out = ""
+    for k, c in enumerate(cols):
+        x, y = c * 12 + 6, round((k + rnd.uniform(.1, .7)) * RAIN_H / 6)
+        for n, (ink, op) in enumerate([(NAVY, 1), (MINT, .95), (MINT, .6), (MINT, .3), (MINT, .12)]):
+            cy = y - n * 11
+            for yy in (cy, cy + RAIN_H):                        # a tail that leaves at the top comes back at the bottom
+                out += f"<path d='M{x} {yy - 5}l3.5 5l-3.5 5l-3.5-5z' fill='{ink}' fill-opacity='{op}'/>"
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' width='{RAIN_W}' height='{RAIN_H}'>{out}</svg>"
+    return "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+
+
 def _hover_css() -> str:
-    """Overview: the background around a card starts to ripple; leaving lets it close up again, outside first.
+    """Overview: the background around a card starts to ripple and diamonds fall past it; leaving lets it close up again, outside first.
     Exercise list: the card just pops out towards you."""
     css = []
     for i in range(len(STEPS)):
         on = f".st-key-map:has(.st-key-stop{i} button:is(:hover,:focus-visible))"
         css.append(f"{on} .wave.c{i}{{animation-play-state:running;clip-path:{_stairs(72, 72)};opacity:1;"
-                   "transition:clip-path 1.8s .15s steps(24),opacity 0s .15s}"
+                   "transition:clip-path 2.2s cubic-bezier(.12,.6,.25,1),opacity .2s}"
+                   f"{on} .rain.c{i}{{opacity:1;transition:opacity .35s ease-out}}{on} .rain.c{i} i{{animation-play-state:running}}"
                    f"{on} .stop.s{i}{{--line:{NAVY};--face:#fff;animation:slam .9s ease-out both}}"
                    f"{on} .stop.s{i} .sh{{transform:translate(0,3px)}}{on} .stop.s{i} .t{{color:{NAVY}}}")
         on = f".st-key-rail:has(.st-key-chip{i} button:is(:hover,:focus-visible))"
@@ -42,6 +63,11 @@ def page_style(view: str) -> str:
     return f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Pixelify+Sans:wght@400;500;600;700&family=Silkscreen&family=Inter:wght@400;600;700&family=Nunito:wght@700;900&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap');
+@font-face {{ font-family:'Geist Pixel'; font-weight:100 900; font-display:swap;
+  src:url('https://cdn.jsdelivr.net/npm/geist@1.10.0/dist/fonts/geist-pixel/GeistPixel-Square.woff2') format('woff2'); }}
+/* Geist Pixel's plain 0, without the slash */
+:is(.stop, .chip, .goal, .hello .mm), :is(.stop, .chip, .goal, .hello .mm) * {{ font-feature-settings:'ss09' !important; }}
+:root {{ --pixel:{PIXEL_FONTS[PIXEL_FONT][0]},'Plus Jakarta Sans',system-ui,sans-serif; --pixel-small:{PIXEL_FONTS[PIXEL_FONT][1]},'Plus Jakarta Sans',system-ui,sans-serif; }}
 
 #MainMenu, header[data-testid="stHeader"], footer, [data-testid="stToolbar"] {{ display: none !important; }}
 
@@ -154,13 +180,13 @@ def page_style(view: str) -> str:
   --line:#CFCCC5; --face:#F8F7F4; --drop:rgba(22,32,59,.12);
   position:absolute; right:0; width:{CHIP_W}px; box-sizing:border-box; height:{CHIP_H}px; isolation:isolate;
   display:flex; align-items:center; gap:9px; padding:0 14px 1px; color:#666C7E;
-  font:500 16px/1 'Pixelify Sans','Plus Jakarta Sans',system-ui,sans-serif; transition:transform .28s cubic-bezier(.3,1.5,.5,1);
+  font:500 16px/1 var(--pixel); transition:transform .28s cubic-bezier(.3,1.5,.5,1);
 }}
 .chip::before, .chip::after {{ content:""; position:absolute; z-index:-1; clip-path:{PIX_CORNERS}; }}
 .chip::before {{ inset:0; background:var(--line); }}
 .chip::after {{ inset:3px; background:var(--face); }}
 .chip .sh {{ transition:transform .28s cubic-bezier(.3,1.5,.5,1); position:absolute; z-index:-2; inset:0; transform:translate(0,6px); background:var(--drop); clip-path:{PIX_CORNERS}; }}
-.chip .n {{ font:400 11px/1 Silkscreen,'Plus Jakarta Sans',system-ui,sans-serif; color:#8A90A0; }}
+.chip .n {{ font:400 11px/1 var(--pixel-small); color:#8A90A0; }}
 .chip .s {{ margin-left:auto; display:flex; align-items:center; }}
 .chip .s .ok {{ width:15px; height:15px; background:url("{TICK_URI}") center/100% 100% no-repeat; }}
 .chip .s .on {{ width:9px; height:9px; background:{MINT}; box-shadow:inset -3px -3px 0 #3FB98B; }}
@@ -244,8 +270,8 @@ def page_style(view: str) -> str:
 .stop::before {{ inset:0; background:var(--line); filter:none; }}
 .stop::after {{ inset:3px; background:var(--face); }}
 .stop .sh {{ position:absolute; z-index:-2; inset:0; transform:translate(0,6px); background:var(--drop); clip-path:{PIX_CORNERS}; }}
-.stop .t {{ font-family:'Pixelify Sans','Plus Jakarta Sans',system-ui,sans-serif; }}
-.stop .n {{ font-family:Silkscreen,'Plus Jakarta Sans',system-ui,sans-serif; font-size:12px; line-height:15px; color:#8A90A0; letter-spacing:.04em; display:flex; justify-content:space-between; }}
+.stop .t {{ font-family:var(--pixel); }}
+.stop .n {{ font-family:var(--pixel-small); font-size:12px; line-height:15px; color:#8A90A0; letter-spacing:.04em; display:flex; justify-content:space-between; }}
 .stop .n i {{ font-style:normal; width:15px; height:12px; background:url("{TICK_URI}") center/100% 100% no-repeat; }}
 .stop .t {{ font-size:19px; line-height:1.2; font-weight:600; margin-top:2px; color:{NAVY}; }}
 .stop .d {{ font-size:12px; letter-spacing:-.02em; line-height:1.4; color:#666C7E; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
@@ -255,8 +281,15 @@ def page_style(view: str) -> str:
 /* hover: the card knocks on the page, and the background ripples away from it and breaks into pixels */
 .wave {{ position:absolute; width:{RIP_W * RIP_PX}px; height:{RIP_H * RIP_PX}px; transform:translate(-50%,-50%); pointer-events:none;
   background:url({ripple_strip(RIP_W, RIP_H, STOP_W // RIP_PX, STOP_H // RIP_PX)}) 0 0/{RIP_W * RIP_PX * RIP_N}px 100% no-repeat; image-rendering:pixelated;
-  clip-path:{_stairs(35, 24)}; opacity:0; transition:clip-path 1.1s steps(16),opacity 0s 1.1s;
+  clip-path:{_stairs(50, 42)}; opacity:0; transition:clip-path 1.1s ease-in-out,opacity .5s .6s;
   animation:bgwave 4.8s steps({RIP_N}) infinite paused; }}
+/* diamonds falling past the card, in two layers that each fall at their own pace */
+.rain {{ position:absolute; width:{RAIN_W}px; height:{RAIN_H}px; transform:translate(-50%,-50%); overflow:hidden; pointer-events:none;
+  opacity:0; transition:opacity .9s ease-in;
+  -webkit-mask:linear-gradient(transparent,#000 28%,#000 78%,transparent); mask:linear-gradient(transparent,#000 28%,#000 78%,transparent); }}
+.rain i {{ position:absolute; left:0; top:-{RAIN_H}px; width:100%; height:{RAIN_H * 2}px; background:url("{_rain_uri(3)}"); animation:rain 7s linear infinite paused; }}
+.rain i:nth-child(2) {{ background-image:url("{_rain_uri(8)}"); animation-duration:9.5s; }}
+@keyframes rain {{ to {{ transform:translateY({RAIN_H}px); }} }}
 @keyframes bgwave {{ to {{ background-position-x:-{RIP_W * RIP_PX * RIP_N}px; }} }}
 .wave.alt {{ background-image:url({ripple_strip(RIP_W, RIP_H, STOP_W // RIP_PX, STOP_H // RIP_PX, 11)}); }}
 .wave.flip {{ transform:translate(-50%,-50%) scaleX(-1); }}
@@ -280,7 +313,7 @@ def page_style(view: str) -> str:
 @keyframes twinkpx {{ 0% {{ opacity:1; }} 60% {{ opacity:.35; }} 80% {{ opacity:1; }} }}
 /* the finish line: a pixel sign with your page on it, on air */
 .goal {{ position:absolute; z-index:0; transform:translate(-50%,-50%); height:42px; padding:0 13px 0 15px; display:flex; align-items:center; gap:10px;
-  white-space:nowrap; color:#fff; font:600 17px/1 'Pixelify Sans','Plus Jakarta Sans',system-ui,sans-serif; }}
+  white-space:nowrap; color:#fff; font:600 17px/1 var(--pixel); }}
 .goal::before, .goal > b {{ content:""; position:absolute; inset:0; z-index:-1; background:{NAVY}; clip-path:{PIX_CORNERS}; }}
 .goal > b {{ z-index:-2; transform:translateY(6px); background:rgba(22,32,59,.22); }}
 .goal img {{ width:30px; height:24px; }}

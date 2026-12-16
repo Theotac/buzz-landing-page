@@ -1528,6 +1528,7 @@ def map_html() -> str:
                   f'<div class="d">{s_["title"]}</div></div>')
     ground = "".join(f'<div class="wave c{i}{" flip" if i % 2 else ""}{" alt" if i // 2 % 2 else ""}" style="left:{x}px;top:{y}px"></div>'
                      for i, (x, y) in enumerate(STOPS))
+    ground += "".join(f'<div class="rain c{i}" style="left:{x}px;top:{y}px"><i></i><i></i></div>' for i, (x, y) in enumerate(STOPS))
     stars = "".join(f'<img class="star" src="{tight_uri("sparkle")}" alt="" style="left:{x}px;top:{y}px;width:{f}px;animation-delay:{-x % 7 * .4:.1f}s">'
                     for x, y, f in [(TRAIL_X - 124, 40, 10), (TRAIL_X + 122, 14, 15), (TRAIL_X + 158, 42, 10)])
     won = all(is_done(i) for i in range(len(STEPS)))
@@ -1859,7 +1860,7 @@ with right:
         for i, s_ in enumerate(STEPS):
             st.button(s_["name"], key=f"chip{i}", on_click=jump, args=(i,))
         locked = [i for i in range(len(STEPS)) if not unlocked(i)]
-        st.html("<style>.rail .chip .lk{font:500 14px/1 'Pixelify Sans','Plus Jakarta Sans',system-ui,sans-serif;position:absolute;left:39px;top:14px;font-variant-ligatures:none;opacity:0;"
+        st.html("<style>.rail .chip .lk{font:500 14px/1 var(--pixel);position:absolute;left:39px;top:14px;font-variant-ligatures:none;opacity:0;"
                 "transition:opacity .3s ease;white-space:nowrap}"
                 + "".join(f".st-key-rail:has(.st-key-chip{i} button:hover) .chip.c{i} .lk{{opacity:1}}"
                           f".st-key-rail:has(.st-key-chip{i} button:hover) .chip.c{i} .nm{{opacity:0}}"

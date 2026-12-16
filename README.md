@@ -60,6 +60,7 @@ The rest is housekeeping: `requirements.txt` (what to install), `.streamlit/` (t
 | how Buzz chats | `app.py`, chapter 4 |
 | which scene Buzz plays on the overview | `settings.py`, `EPISODE` |
 | whether you can skip ahead to any mission | `settings.py`, `DEMO_OPEN` |
+| the pixel font on the mission cards | `settings.py`, `PIXEL_FONT` |
 | colours, fonts and boxes | `looks/style.py` |
 | how Buzz is drawn | `buzz/drawings.py` |
 
