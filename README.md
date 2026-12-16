@@ -55,6 +55,8 @@ The live site plays `blackhole`.
 - Tags mark versions worth keeping:
   - `full-battle`: the day the full battle was the website's episode.
   - `episodes-v1`: the first version with all three episodes behind the switch.
+  - `cameron-inside-job-safe-version`: **CAMERON INSIDE JOB SAFE VERSION**, the polished version to fall back to.
+- `cameron-inside-job-daring` is **CAMERON INSIDE JOB daring**: the bolder version, built on top of the safe one. It doesn't touch the live site until it's merged into `main`.
 - New work goes on a branch off `main` and merges back when it's ready.
 
 Progress is saved per browser session in a local `.progress/` folder (not committed).
