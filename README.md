@@ -49,6 +49,10 @@ EPISODE = "blackhole"
 
 The live site plays `blackhole`.
 
+## Demo mode
+
+`DEMO_OPEN = True` in `app.py` opens every mission straight away. Set it to `False` to make students go in order.
+
 ## Branches and tags
 
 - `main` is the live site: Streamlit Cloud deploys from it. All three episodes live here, switched by `EPISODE`.

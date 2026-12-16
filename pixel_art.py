@@ -714,3 +714,46 @@ SPRITES["pistol"] = ["...kkkkkkkkkkkkkkk",
                      ".kdddk............",
                      "kdddk.............",
                      "kkkkk............."]
+
+
+# ---- the trail rocket: Buzz's rocket cut to 12x20, with two flame frames that flicker
+_TICK = ["....g", "...gg", "g.gg.", "ggg..", ".g..."]
+_FLAMES = {"a": ["....yggy....", "....yggy....", ".....gg.....", ".....gg.....", "............"],
+           "b": ["....gyyg....", "...gyggyg...", "....gggg....", ".....gg.....", ".....g......"]}
+
+
+@lru_cache(maxsize=None)
+def trail_rocket_uri(part: str = "body", right: bool = False) -> str:
+    """"body", a flame frame ("a"/"b") or "tick". With right=True: body and flame together, on its side, flying right."""
+    rows = {"body": _RK, "tick": _TICK}.get(part) or ["." * 12] * 15 + _FLAMES[part]
+    if right:
+        rows = _RK + _FLAMES[part]
+        rows = ["".join(rows[len(rows) - 1 - x][y] for x in range(len(rows))) for y in range(12)]
+    w, h = len(rows[0]), (20 if part == "body" and not right else len(rows))
+    rects = "".join(f"<rect x='{x}' y='{y}' width='1.02' height='1.02' fill='{PALETTE['G' if part == 'tick' else c]}'/>"
+                    for y, r in enumerate(rows) for x, c in enumerate(r) if c in PALETTE)
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' shape-rendering='crispEdges'>{rects}</svg>"
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def path_node_rects(x: int, y: int, fill: str, line: str, px: int = 3) -> str:
+    """A 5x5 pixel waypoint for the trail, centred on (x, y), as SVG rects."""
+    rows = [".kkk.", "kwwwk", "kwwwk", "kwwwk", ".kkk."]
+    half = 5 * px // 2
+    return "".join(f"<rect x='{x - half + c * px}' y='{y - half + r * px}' width='{px}' height='{px}' fill='{line if ch == 'k' else fill}'/>"
+                   for r, row in enumerate(rows) for c, ch in enumerate(row) if ch != ".")
+
+
+# the finish line: a little browser window, and a pixel sparkle
+SPRITES["browser"] = ["gggggggggg", "gkgkgggggg", "gggggggggg", "w........w", "w.www....w", "w........w", "w.wwwwww.w", "wwwwwwwwww"]
+SPRITES["sparkle"] = ["..g..", "..g..", "ggggg", "..g..", "..g.."]
+
+
+@lru_cache(maxsize=None)
+def tight_uri(name: str) -> str:
+    """A sprite with no padding around it."""
+    rows = SPRITES[name]
+    rects = "".join(f"<rect x='{x}' y='{y}' width='1.02' height='1.02' fill='{PALETTE[c]}'/>"
+                    for y, r in enumerate(rows) for x, c in enumerate(r) if c in PALETTE)
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {len(rows[0])} {len(rows)}' shape-rendering='crispEdges'>{rects}</svg>"
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
