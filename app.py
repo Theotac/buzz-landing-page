@@ -19,7 +19,10 @@ import time
 
 import streamlit as st
 
-from pixel_art import sprite_uri
+from pixel_art import path_node_rects, sprite_uri, tight_uri, trail_rocket_uri
+from ripple import FRAMES as RIP_N
+from ripple import PX as RIP_PX
+from ripple import ripple_strip
 
 st.set_page_config(page_title="LearnEAI · Build your first landing page", layout="wide")
 
@@ -41,21 +44,63 @@ STEPS = [
 
 # Start page: a launch path. The rocket climbs a dashed trail from Spark (bottom) to Launch (top).
 NAVY, MINT, MINT_DARK = "#16203B", "#68DCAF", "#227E65"
-MAP_W, MAP_H = 1200, 716
+MAP_W, MAP_H = 1200, 726
 TRAIL_X = 880                    # the trail runs straight up here
 STAR_L, STAR_R = 380, MAP_W + 120          # the star field runs from under "rst" to past the right edge
 PAD_Y, TOP_Y = 700, 62           # launch pad at the bottom, end of the trail at the top
-STOP_W = 212
-NODE_Y = [652 - i * 91 for i in range(7)]  # one node per stop, bottom to top
+STOP_W, STOP_H = 212, 84
+# the rippling background around a card, in drawn pixels: 20 of them (40px) on every side
+RIP_W, RIP_H = STOP_W // RIP_PX + 40, STOP_H // RIP_PX + 40
+# a box with stepped pixel corners
+PIX_CORNERS = ("polygon(9px 0,calc(100% - 9px) 0,calc(100% - 9px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 9px,100% 9px,"
+               "100% calc(100% - 9px),calc(100% - 3px) calc(100% - 9px),calc(100% - 3px) calc(100% - 3px),"
+               "calc(100% - 9px) calc(100% - 3px),calc(100% - 9px) 100%,9px 100%,9px calc(100% - 3px),3px calc(100% - 3px),"
+               "3px calc(100% - 9px),0 calc(100% - 9px),0 9px,3px 9px,3px 3px,9px 3px)")
+TICK_URI = trail_rocket_uri("tick")
+NODE_URI, NODE_ON_URI = ("data:image/svg+xml;utf8," + (
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 15' shape-rendering='crispEdges'>"
+    + path_node_rects(7, 7, fill_, line_) + "</svg>").replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+    for fill_, line_ in (("#FFFFFF", "#B4B7C4"), (MINT, MINT_DARK)))
+NODE_Y = [676 - i * 91 for i in range(7)]  # one node per stop, bottom to top
 # Cards alternate right/left of the trail, starting on the right.
 STOPS = [(TRAIL_X + 44 + STOP_W // 2 if i % 2 == 0 else TRAIL_X - 44 - STOP_W // 2, y) for i, y in enumerate(NODE_Y)]
 
 FLY_S = 0.9  # seconds the rocket takes to fly between stops on the overview
 CHIP_H = 44
 LOOP_S = 1.6  # seconds for the rail rocket's loop between cards
-RR_W, RR_H = 38, 23  # the small rocket on the exercise screen's connector
+RR_W, RR_H = 38, 24  # the small rocket on the exercise screen's connector
 CHIP_W = 172
-CHIP_Y = [28 + i * (CARD_H - 56 - CHIP_H) / (len(STEPS) - 1) for i in range(len(STEPS))]
+CHIP_Y = [round(28 + i * (CARD_H - 56 - CHIP_H) / (len(STEPS) - 1)) for i in range(len(STEPS))]
+
+
+
+def _stairs(rx: float, ry: float, n: int = 9) -> str:
+    """An oval with a staircase edge, as a clip-path (radii in % of the box), so the ripple opens in blocks."""
+    quarter = []
+    for k in range(n):
+        a, b = (math.pi / 2 * (k + j) / n for j in (0, 1))
+        quarter += [(math.cos(a), math.sin(a)), (math.cos(a), math.sin(b))]
+    pts = quarter + [(-x, y) for x, y in quarter[::-1]] + [(-x, -y) for x, y in quarter] + [(x, -y) for x, y in quarter[::-1]]
+    return "polygon(" + ",".join(f"{50 + x * rx:.1f}% {50 + y * ry:.1f}%" for x, y in pts) + ")"
+
+
+def _hover_css() -> str:
+    """Overview: the background around a card starts to ripple; leaving lets it close up again, outside first.
+    Exercise list: the card just pops out towards you."""
+    css = []
+    for i in range(len(STEPS)):
+        on = f".st-key-map:has(.st-key-stop{i} button:is(:hover,:focus-visible))"
+        css.append(f"{on} .wave.c{i}{{animation-play-state:running;clip-path:{_stairs(72, 72)};opacity:1;"
+                   "transition:clip-path 1.8s .15s steps(24),opacity 0s .15s}"
+                   f"{on} .stop.s{i}{{--line:{NAVY};--face:#fff;animation:slam .9s ease-out both}}"
+                   f"{on} .stop.s{i} .sh{{transform:translate(0,3px)}}{on} .stop.s{i} .t{{color:{NAVY}}}")
+        on = f".st-key-rail:has(.st-key-chip{i} button:is(:hover,:focus-visible))"
+        css.append(f"{on} .chip.c{i}{{--line:{NAVY};--face:#fff;--drop:rgba(22,32,59,.2);color:{NAVY};transform:translate(-6px,-3px)}}"
+                   f"{on} .chip.c{i} .sh{{transform:translate(3px,9px)}}")
+    return "".join(css)
+
+
+HOVER_CSS = _hover_css()
 
 # Which answers make a step "done" (empty: done once visited).
 STEP_KEYS = [["style"], ["problem"], ["who", "motive"], ["name", "headline"], ["benefits"], [], []]
@@ -1021,7 +1066,7 @@ def submit() -> None:
 
 st.html(f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;600;700&family=Nunito:wght@700;900&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Pixelify+Sans:wght@400;500;600;700&family=Silkscreen&family=Inter:wght@400;600;700&family=Nunito:wght@700;900&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap');
 
 #MainMenu, header[data-testid="stHeader"], footer, [data-testid="stToolbar"] {{ display: none !important; }}
 
@@ -1125,42 +1170,39 @@ st.html(f"""
 .rail {{ position:relative; height:{CARD_H}px; margin-left:-2rem; }}
 .rail .wire {{ position:absolute; left:0; right:{CHIP_W + 6 + RR_W + 4}px; top:0; height:{CARD_H}px;
   background-repeat:no-repeat; background-size:100% 100%; }}
-.rail .dot {{ position:absolute; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%; background:{MINT}; }}
+.rail .dot {{ position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; background:{MINT}; }}
 .rail .rr {{ position:absolute; right:{CHIP_W + 6 + 4}px; width:{RR_W}px; height:{RR_H}px; margin-top:-{RR_H // 2}px;
   background-size:100% 100%; opacity:.9; }}
 @keyframes cruise {{ 0%,100% {{ transform:translateX(0); }} 50% {{ transform:translateX(3px); }} }}
-.chip.active .s {{ color:{MINT}; font-size:13px; }}
+/* the small mission cards: the same pixel boxes as on the overview */
 .chip {{
-  position:absolute; right:0; width:{CHIP_W}px; box-sizing:border-box; height:44px; border-radius:12px;
-  display:flex; align-items:center; gap:.6rem; padding:0 14px;
-  font-size:13px; background:#F7F5F1; color:#A39D92;
-  border:1px solid rgba(0,0,0,0.04);
-  transition: all .2s ease;
+  --line:#CFCCC5; --face:#F8F7F4; --drop:rgba(22,32,59,.12);
+  position:absolute; right:0; width:{CHIP_W}px; box-sizing:border-box; height:{CHIP_H}px; isolation:isolate;
+  display:flex; align-items:center; gap:9px; padding:0 14px 1px; color:#666C7E;
+  font:500 16px/1 'Pixelify Sans','Plus Jakarta Sans',system-ui,sans-serif; transition:transform .28s cubic-bezier(.3,1.5,.5,1);
 }}
-.chip .n {{ font-variant-numeric: tabular-nums; font-size:11px; letter-spacing:.06em; }}
-.chip .s {{ margin-left:auto; font-size:12px; }}
-.chip.done {{ background:#FFFFFF; color:#5F5A52;
-  box-shadow: 0 1px 2px rgba(28,27,25,.05), 0 4px 10px rgba(28,27,25,.05); }}
-.chip.done .s {{ color:#2F7D4F; }}
-.chip.active {{ background:#FFFFFF; color:#1C1B19; font-weight:500; width:{CHIP_W + 6}px; height:50px; margin-top:-3px;
-  border:1px solid #1C1B19;
-  box-shadow: 0 2px 4px rgba(28,27,25,.06), 0 12px 28px rgba(28,27,25,.12); }}
-.rail .leg {{ position:absolute; right:{CHIP_W / 2 - 1:.0f}px; width:2px;
-  background:repeating-linear-gradient(180deg,#D3CEC4 0 5px,transparent 5px 10px); background-size:2px 20px;
-  animation:legflow 2.8s linear infinite; }}
-@keyframes legflow {{ to {{ background-position:0 20px; }} }}
-.rail .leg.flown {{ background:linear-gradient(180deg,{MINT},{MINT}); overflow:hidden; animation:none; }}
-.rail .leg.flown::after {{ content:""; position:absolute; left:0; right:0; height:22px; top:-22px;
-  background:linear-gradient(180deg,transparent,rgba(255,255,255,.95),transparent); animation:legpulse 3.2s ease-in-out infinite; }}
-@keyframes legpulse {{ 0% {{ top:-22px; }} 60%,100% {{ top:100%; }} }}
-.rail .leg.new {{ transform-origin:top; animation:legdraw .7s cubic-bezier(.3,0,.2,1) backwards; }}
-@keyframes legdraw {{ from {{ transform:scaleY(0); }} to {{ transform:scaleY(1); }} }}
-.rail .wp.new {{ animation:wppop .5s cubic-bezier(.3,1.6,.5,1) backwards; }}
-@keyframes wppop {{ from {{ transform:scale(0) rotate(-90deg); opacity:0; }} to {{ transform:none; opacity:1; }} }}
-.rail .wp {{ position:absolute; right:{CHIP_W / 2 - 5:.0f}px; width:10px; height:10px; margin-top:-5px; border-radius:50%;
-  background:#EFEDE8; border:2px solid #D3CEC4; box-sizing:border-box; font-size:0; }}
-.rail .wp.flown {{ background:none; border:none; font-size:13px; line-height:10px; color:{MINT_DARK}; text-align:center;
-  width:14px; right:{CHIP_W / 2 - 7:.0f}px; font-weight:400; }}
+.chip::before, .chip::after {{ content:""; position:absolute; z-index:-1; clip-path:{PIX_CORNERS}; }}
+.chip::before {{ inset:0; background:var(--line); }}
+.chip::after {{ inset:3px; background:var(--face); }}
+.chip .sh {{ transition:transform .28s cubic-bezier(.3,1.5,.5,1); position:absolute; z-index:-2; inset:0; transform:translate(0,6px); background:var(--drop); clip-path:{PIX_CORNERS}; }}
+.chip .n {{ font:400 11px/1 Silkscreen,'Plus Jakarta Sans',system-ui,sans-serif; color:#8A90A0; }}
+.chip .s {{ margin-left:auto; display:flex; align-items:center; }}
+.chip .s .ok {{ width:15px; height:15px; background:url("{TICK_URI}") center/100% 100% no-repeat; }}
+.chip .s .on {{ width:9px; height:9px; background:{MINT}; box-shadow:inset -3px -3px 0 #3FB98B; }}
+.chip.done {{ --face:#FFFFFF; color:{NAVY}; }}
+.chip.active {{ --line:{NAVY}; --face:#FFFFFF; --drop:rgba(22,32,59,.24); color:{NAVY}; font-weight:600;
+  width:{CHIP_W + 6}px; height:{CHIP_H + 6}px; margin:-3px -3px 0 0; }}
+/* the path between them: square dashes with a shaded side, and a pixel waypoint */
+.rail .leg {{ position:absolute; right:{CHIP_W // 2 - 3}px; width:6px; background:linear-gradient(90deg,#CFD1D9 50%,#B4B7C4 50%);
+  -webkit-mask:repeating-linear-gradient(180deg,#000 0 6px,transparent 6px 9px); mask:repeating-linear-gradient(180deg,#000 0 6px,transparent 6px 9px); }}
+.rail .leg.flown {{ background:linear-gradient(90deg,{MINT} 50%,#3FB98B 50%); }}
+.rail .leg.new {{ animation:legdraw .7s steps(5) backwards; }}
+@keyframes legdraw {{ from {{ clip-path:inset(0 0 100% 0); }} to {{ clip-path:inset(0); }} }}
+.chip, .stop .t, .goal {{ font-variant-ligatures:none; }}
+.rail .wp {{ position:absolute; right:{CHIP_W // 2 - 7}px; width:15px; height:15px; margin-top:-7px; background:url("{NODE_URI}") center/100% 100% no-repeat; }}
+.rail .wp.flown {{ background-image:url("{NODE_ON_URI}"); }}
+.rail .wp.new {{ animation:wppop .4s steps(4) backwards; }}
+@keyframes wppop {{ from {{ transform:scale(0); }} 70% {{ transform:scale(1.4); }} to {{ transform:none; }} }}
 .railfoot {{ position:absolute; width:{CHIP_W}px; right:0; bottom:-34px; font-size:12px; color:#8A857C; }}
 .bar {{ height:3px; border-radius:3px; background:#E2DED6; margin-top:6px; overflow:hidden; width:100%; max-width:150px; }}
 .bar i {{ display:block; height:100%; background:{MINT}; }}
@@ -1202,6 +1244,9 @@ st.html(f"""
 .st-key-nav_{'map' if ss.view == 'map' else 'card'} button::after {{ transform:scaleX(1) !important; }}
 [class*="st-key-nav_"] button:active {{ transform:translateY(1px); }}
 
+/* the intro's blur and the dark of the episodes reach past the page: cut them at its edge, so nothing scrolls */
+[data-testid="stMainBlockContainer"]:has(.st-key-map) {{ min-height:100vh; overflow-x:visible; overflow-y:clip; }}
+.stMain:has(.st-key-map) {{ overflow-x:hidden; }}
 /* start page: a launch path */
 .st-key-map {{ position:relative; height:{MAP_H}px; width:{MAP_W}px !important; margin:0 auto; flex:none; gap:0; }}
 .mapart {{ position:relative; height:{MAP_H}px; }}
@@ -1215,43 +1260,70 @@ st.html(f"""
 .hero .meta b {{ color:{NAVY}; font-weight:600; }}
 .hero .meter {{ width:220px; height:4px; border-radius:4px; background:#E4E6EC; margin-top:8px; overflow:hidden; }}
 .hero .meter i {{ display:block; height:100%; background:{MINT}; border-radius:4px; }}
+/* pixel cards: stepped corners, a chunky pixel outline and a hard pixel shadow */
 .stop {{
-  position:absolute; transform:translate(-50%,-50%); width:{STOP_W}px; box-sizing:border-box;
-  background:#FFFFFF; border-radius:14px; padding:10px 14px; border:1px solid rgba(20,27,52,.06);
-  box-shadow: 0 1px 2px rgba(20,27,52,.05), 0 6px 16px rgba(20,27,52,.07);
-  transition: transform .2s ease, box-shadow .2s ease;
+  --line:#C6C3BC; --face:#FFFFFF; --drop:rgba(22,32,59,.16);
+  position:absolute; transform:translate(-50%,-50%); width:{STOP_W}px; height:{STOP_H}px; box-sizing:border-box; padding:12px 14px 0 15px; border-radius:9px;
 }}
-.stop .n {{ font-size:11px; color:#9AA0AE; letter-spacing:.06em; font-variant-numeric:tabular-nums; display:flex; justify-content:space-between; }}
-.stop .n i {{ font-style:normal; color:{MINT_DARK}; font-weight:600; }}
-.stop .t {{ font-size:14.5px; font-weight:600; margin-top:2px; color:{NAVY}; }}
-.stop .d {{ font-size:12px; color:#7A8091; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
-.stop.here {{ border:1.5px solid {NAVY}; box-shadow: 0 2px 4px rgba(20,27,52,.06), 0 14px 30px rgba(20,27,52,.14); }}
-.stop.fresh {{ background:#F8F7F4; box-shadow:0 1px 2px rgba(20,27,52,.04); }}
-.stop.fresh .t {{ color:#7A8091; }}
+.stop::before, .stop::after {{ content:""; position:absolute; z-index:-1; clip-path:{PIX_CORNERS}; }}
+.stop::before {{ inset:0; background:var(--line); filter:none; }}
+.stop::after {{ inset:3px; background:var(--face); }}
+.stop .sh {{ position:absolute; z-index:-2; inset:0; transform:translate(0,6px); background:var(--drop); clip-path:{PIX_CORNERS}; }}
+.stop .t {{ font-family:'Pixelify Sans','Plus Jakarta Sans',system-ui,sans-serif; }}
+.stop .n {{ font-family:Silkscreen,'Plus Jakarta Sans',system-ui,sans-serif; font-size:12px; line-height:15px; color:#8A90A0; letter-spacing:.04em; display:flex; justify-content:space-between; }}
+.stop .n i {{ font-style:normal; width:15px; height:12px; background:url("{TICK_URI}") center/100% 100% no-repeat; }}
+.stop .t {{ font-size:19px; line-height:1.2; font-weight:600; margin-top:2px; color:{NAVY}; }}
+.stop .d {{ font-size:12px; letter-spacing:-.02em; line-height:1.4; color:#666C7E; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
+.stop.here {{ --line:{NAVY}; --drop:rgba(22,32,59,.26); }}
+.stop.fresh {{ --face:#F8F7F4; }}
+.stop.fresh .t {{ color:#666C7E; }}
+/* hover: the card knocks on the page, and the background ripples away from it and breaks into pixels */
+.wave {{ position:absolute; width:{RIP_W * RIP_PX}px; height:{RIP_H * RIP_PX}px; transform:translate(-50%,-50%); pointer-events:none;
+  background:url({ripple_strip(RIP_W, RIP_H, STOP_W // RIP_PX, STOP_H // RIP_PX)}) 0 0/{RIP_W * RIP_PX * RIP_N}px 100% no-repeat; image-rendering:pixelated;
+  clip-path:{_stairs(35, 24)}; opacity:0; transition:clip-path 1.1s steps(16),opacity 0s 1.1s;
+  animation:bgwave 4.8s steps({RIP_N}) infinite paused; }}
+@keyframes bgwave {{ to {{ background-position-x:-{RIP_W * RIP_PX * RIP_N}px; }} }}
+.wave.alt {{ background-image:url({ripple_strip(RIP_W, RIP_H, STOP_W // RIP_PX, STOP_H // RIP_PX, 11)}); }}
+.wave.flip {{ transform:translate(-50%,-50%) scaleX(-1); }}
+{HOVER_CSS}
+@keyframes slam {{ 0% {{ translate:0 0; }} 35% {{ translate:0 -3px; }} 70% {{ translate:0 4px; }} 100% {{ translate:0 3px; }} }}
+@media (prefers-reduced-motion:reduce) {{ .stop, .chip, .rocket i, .star, .goal em i {{ animation:none !important; }} .wave {{ animation:none !important; transition:none !important; }} }}
 .mra {{ position:absolute; width:0; height:0; z-index:4; pointer-events:none; }}
-.rocket {{ position:absolute; left:0; top:0; width:32px; height:53px; transform:translate(-50%,-56%); background-size:100% 100%;
+.rocket {{ position:absolute; left:0; top:0; width:36px; height:60px; transform:translate(-50%,-50%); background-size:100% 100%;
   animation: ready 4.5s ease-in-out infinite; transform-origin:50% 70%; }}
+.rocket i {{ position:absolute; inset:0; background-size:100% 100%; animation:flick .36s step-end infinite; }}
+.rocket i + i {{ animation-delay:-.18s; }}
+@keyframes flick {{ 0% {{ opacity:1; }} 50%,100% {{ opacity:0; }} }}
 /* at rest: the little "ready" wiggle from learneai.com's rocket */
 @keyframes ready {{ 0%,62%,100% {{ rotate:none; }} 70% {{ rotate:-4deg; }} 78% {{ rotate:4deg; }} 86% {{ rotate:-2deg; }} }}
 /* flying to a stop: along a curved path (set inline), nose first */
-.rocket.flying {{ transform:none; offset-rotate:auto 90deg; offset-anchor:50% 56%;
+.rocket.flying {{ transform:none; offset-rotate:auto 90deg; offset-anchor:50% 50%;
   animation: mapfly 1.6s cubic-bezier(.45,.05,.3,1) both; }}
 @keyframes mapfly {{ 0% {{ offset-distance:0%; scale:1; }} 50% {{ scale:1.18; }} 100% {{ offset-distance:100%; scale:1; }} }}
 .map-trail {{ position:absolute; pointer-events:none; background-size:100% 100%; z-index:3; animation: trailfade 2.6s ease both; }}
-.star {{ position:absolute; color:{MINT}; font-size:14px; transform:translate(-50%,-50%); }}
-.goal {{ position:absolute; transform:translate(-50%,-50%); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:{MINT_DARK}; font-weight:600; }}
+.star {{ position:absolute; transform:translate(-50%,-50%); animation:twinkpx 3.2s step-end infinite; }}
+@keyframes twinkpx {{ 0% {{ opacity:1; }} 60% {{ opacity:.35; }} 80% {{ opacity:1; }} }}
+/* the finish line: a pixel sign with your page on it, on air */
+.goal {{ position:absolute; z-index:0; transform:translate(-50%,-50%); height:42px; padding:0 13px 0 15px; display:flex; align-items:center; gap:10px;
+  white-space:nowrap; color:#fff; font:600 17px/1 'Pixelify Sans','Plus Jakarta Sans',system-ui,sans-serif; }}
+.goal::before, .goal > b {{ content:""; position:absolute; inset:0; z-index:-1; background:{NAVY}; clip-path:{PIX_CORNERS}; }}
+.goal > b {{ z-index:-2; transform:translateY(6px); background:rgba(22,32,59,.22); }}
+.goal img {{ width:30px; height:24px; }}
+.goal em {{ font-style:normal; display:flex; align-items:center; gap:6px; background:{MINT}; color:{NAVY}; padding:4px 7px 5px; font-size:15px; text-transform:uppercase;
+  clip-path:polygon(3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px),0 3px,3px 3px); }}
+.goal em i {{ width:6px; height:6px; background:#E5533D; animation:onair 1.6s step-end infinite; }}
+@keyframes onair {{ 0% {{ opacity:1; }} 60%,100% {{ opacity:.2; }} }}
+.goal.won::before {{ background:{MINT_DARK}; }}
 .st-key-map [class*="st-key-stop"] {{ position:absolute; transform:translate(-50%,-50%); width:{STOP_W}px !important; z-index:3; }}
 .st-key-map [class*="st-key-stop"] > div, .st-key-map [class*="st-key-stop"] .stButton {{ width:100% !important; }}
-.st-key-map [class*="st-key-stop"] button {{ width:100%; height:62px; opacity:0; cursor:pointer; }}
+.st-key-map [class*="st-key-stop"] button {{ width:100%; height:{STOP_H}px; opacity:0; cursor:pointer; }}
 {''.join(f'.st-key-stop{i} {{ left:{x}px; top:{y}px; }}' for i, (x, y) in enumerate(STOPS))}
-{''.join(f'.st-key-map:has(.st-key-stop{i} button:hover) .stop.s{i} {{ transform:translate(-50%,-50%) translateY(-3px); box-shadow:0 2px 4px rgba(20,27,52,.06),0 16px 34px rgba(20,27,52,.15); }}' for i in range(len(STEPS)))}
 
 /* clickable rail: transparent buttons over the drawn cards */
 .st-key-rail {{ position:relative; height:{CARD_H}px; gap:0; }}
 .st-key-rail [class*="st-key-chip"] {{ position:absolute; left:auto; right:0; height:{CHIP_H}px; width:{CHIP_W}px !important; z-index:2; }}
 .st-key-rail [class*="st-key-chip"] button {{ width:100%; height:{CHIP_H}px; min-height:0; opacity:0; cursor:pointer; padding:0; }}
 {''.join(f'.st-key-chip{i} {{ top:{y:.0f}px; }}' for i, y in enumerate(CHIP_Y))}
-{''.join(f'.st-key-rail:has(.st-key-chip{i} button:hover) .chip.c{i}:not(.active) {{ transform:translateX(-4px); color:#1C1B19; background:#fff; box-shadow:0 2px 4px rgba(28,27,25,.06),0 10px 22px rgba(28,27,25,.10); }}' for i in range(len(STEPS)))}
 
 /* clickable card: an invisible button fills the card; content lets clicks fall through
    except on real controls */
@@ -1935,9 +2007,14 @@ def is_done(i: int) -> bool:
     return i in ss.passed or chat_done(i)
 
 
+# Demo mode: every mission opens straight away. Set to False to make students go in order again.
+DEMO_OPEN = True
+
+
 def unlocked(i: int) -> bool:
-    """No skipping ahead: a mission opens once every mission before it is done."""
-    return i <= 1 or all(is_done(k) for k in range(1, i))
+    """No skipping ahead: a mission opens once every mission before it is done
+    (unless demo mode is on)."""
+    return DEMO_OPEN or i <= 1 or all(is_done(k) for k in range(1, i))
 
 
 # noqa: E731
@@ -2011,26 +2088,25 @@ def rail_html(active: int) -> str:
         spine += (f'<i class="leg{" flown" if flown else ""}{" new" if new else ""}" '
                   f'style="top:{y_a:.0f}px;height:{y_b - y_a:.0f}px;{d_}"></i>'
                   f'<b class="wp{" flown" if flown else ""}{" new" if new else ""}" style="top:{(y_a + y_b) / 2:.0f}px;'
-                  f'{d_.replace("1.4", "1.75") if new else ""}">{"✦" if flown else ""}</b>')
+                  f'{d_.replace("1.4", "1.75") if new else ""}"></b>')
     chips = spine
     for i, s in enumerate(STEPS):
         cls = "active" if i == active else ("done" if is_done(i) else ("" if unlocked(i) else "locked"))
-        mark = "●" if i == active else ("✓" if cls == "done" else "")
+        mark = '<i class="on"></i>' if i == active else ('<i class="ok"></i>' if cls == "done" else "")
         if cls == "locked":
             first = next(k for k in range(1, i) if not is_done(k))
             mark = f'<em class="lk">Do {STEPS[first]["name"]} first</em>'
 
         chips += (f'<div class="chip c{i} {cls}" style="top:{ys[i]:.0f}px">'
-                  f'<span class="n">{i + 1:02d}</span>{s["name"]}<span class="s">{mark}</span></div>')
+                  f'<b class="sh"></b><span class="n">{i + 1:02d}</span><span class="nm">{s["name"]}</span><span class="s">{mark}</span></div>')
 
     y0 = CARD_H / 2
     y1 = ys[active] + chip_h / 2
-    # Thin dashed mint trail, the same as learneai.com's rocket trail (2.5px, 5/9 dashes).
-    # Drawn in a 0..100 wide box stretched to the gap; the stroke keeps its px width.
-    raw = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 {CARD_H}' preserveAspectRatio='none'>"
-           f"<path d='M0,{y0:.0f} C55,{y0:.0f} 45,{y1:.0f} 100,{y1:.0f}' fill='none' stroke='{MINT}' "
-           f"stroke-width='2.5' stroke-dasharray='5 9' stroke-linecap='round' vector-effect='non-scaling-stroke'/></svg>")
-    uri = "data:image/svg+xml;utf8," + raw.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+    # A crisp mint trail: one flat colour, even dashes with hard-cut ends. Drawn in a 0..100 wide box
+    # stretched to the gap; the stroke keeps its px width.
+    uri = svg_uri(f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 {CARD_H}' preserveAspectRatio='none'>"
+                  f"<path d='M0,{y0:.0f} C55,{y0:.0f} 45,{y1:.0f} 100,{y1:.0f}' fill='none' stroke='{MINT}' stroke-width='4' "
+                  f"stroke-dasharray='10 6' stroke-linecap='butt' vector-effect='non-scaling-stroke'/></svg>")
     moved = ss.rail_from is not None and ss.rail_from != active
     fly, trail = '" style="', ""
     if moved:
@@ -2041,8 +2117,8 @@ def rail_html(active: int) -> str:
                 f"<defs><mask id='m'><path d='{d}' fill='none' stroke='#fff' stroke-width='8' pathLength='1' "
                 f"stroke-dasharray='.5 3' stroke-dashoffset='.5'><animate attributeName='stroke-dashoffset' "
                 f"values='.5;-.5' dur='{secs}s' fill='freeze' calcMode='spline' keyTimes='0;1' keySplines='.45 .05 .3 1'/>"
-                f"</path></mask></defs><path d='{d}' fill='none' stroke='#68DCAF' stroke-width='2' "
-                f"stroke-linecap='round' stroke-dasharray='3 6' mask='url(#m)'/></svg>")
+                f"</path></mask></defs><path d='{d}' fill='none' stroke='#68DCAF' stroke-width='3' "
+                f"stroke-dasharray='3 6' mask='url(#m)'/></svg>")
         turi = "data:image/svg+xml;utf8," + tsvg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
         trail = (f'<div class="trail" style="left:{x0}px;top:{y0b:.0f}px;width:{w}px;height:{h:.0f}px;'
                  f'animation-duration:{secs + 1.2}s;background-image:url(&quot;{turi}&quot;)"></div>')
@@ -2050,7 +2126,7 @@ def rail_html(active: int) -> str:
     svg = (f'<div class="wire{" fade" if moved else ""}" style="{f"animation-delay:{secs - .4}s;" if moved else ""}background-image:url(&quot;{uri}&quot;)"></div>'
            f'<div class="dot" style="left:0;top:{y0:.0f}px"></div>'
            f'<div class="rra" style="top:{y1:.0f}px">{trail}<div class="rr{fly}'
-           f'background-image:url(&quot;{svg_uri(ROCKET_RIGHT)}&quot;)"></div></div>')
+           f'background-image:url(&quot;{trail_rocket_uri("a", True)}&quot;)"></div></div>')
 
     done = sum(is_done(i) for i in range(n))
     pct = round(100 * done / n)
@@ -2060,25 +2136,6 @@ def rail_html(active: int) -> str:
 
 def svg_uri(raw: str) -> str:
     return "data:image/svg+xml;utf8," + raw.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
-
-
-ROCKET_SVG = (
-    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 100'>"
-    # flame
-    f"<path d='M30 98 C22 86 23 76 30 68 C37 76 38 86 30 98 Z' fill='{MINT}'/>"
-    # fins
-    f"<path d='M17 44 L6 60 L8 70 L19 62 Z' fill='{MINT}' stroke='{NAVY}' stroke-width='3' stroke-linejoin='round'/>"
-    f"<path d='M43 44 L54 60 L52 70 L41 62 Z' fill='{MINT}' stroke='{NAVY}' stroke-width='3' stroke-linejoin='round'/>"
-    # body
-    f"<path d='M30 4 C44 16 46 40 42 66 L18 66 C14 40 16 16 30 4 Z' fill='white' stroke='{NAVY}' "
-    "stroke-width='3.5' stroke-linejoin='round'/>"
-    # window
-    f"<circle cx='30' cy='34' r='6.5' fill='white' stroke='{NAVY}' stroke-width='3.5'/></svg>"
-)
-
-# The same rocket turned on its side, flying right (for the exercise screen).
-ROCKET_RIGHT = (ROCKET_SVG.replace("viewBox='0 0 60 100'>", "viewBox='0 0 100 60'><g transform='translate(100,0) rotate(90)'>")
-                .replace("</svg>", "</g></svg>"))
 
 
 def _map_paths(dy: float, side: int) -> list:
@@ -4296,28 +4353,29 @@ def map_html() -> str:
                 f"<defs><mask id='m'><path d='{d}' fill='none' stroke='#fff' stroke-width='8' pathLength='1' "
                 f"stroke-dasharray='.5 3' stroke-dashoffset='.5'><animate attributeName='stroke-dashoffset' "
                 f"values='.5;-.5' dur='{secs}s' fill='freeze' calcMode='spline' keyTimes='0;1' keySplines='.45 .05 .3 1'/>"
-                f"</path></mask></defs><path d='{d}' fill='none' stroke='#68DCAF' stroke-width='2' "
-                f"stroke-linecap='round' stroke-dasharray='3 6' mask='url(#m)'/></svg>")
+                f"</path></mask></defs><path d='{d}' fill='none' stroke='#68DCAF' stroke-width='3' "
+                f"stroke-dasharray='3 6' mask='url(#m)'/></svg>")
         turi = "data:image/svg+xml;utf8," + tsvg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
         ftrail = (f'<div class="map-trail" style="left:{x0}px;top:{yb:.0f}px;width:{w}px;height:{h:.0f}px;'
                  f'animation-duration:{secs + 1}s;background-image:url(&quot;{turi}&quot;)"></div>')
-    dash = "stroke-width='3' stroke-dasharray='9 9' stroke-linecap='round'"
-    nodes = ""
+    # the trail in Buzz's pixels: five square dashes between two stops, each with a shaded side.
+    # Ahead of the rocket they are quiet grey; behind it mint.
+    def dashes(y_from: int, n: int) -> str:
+        out = ""
+        for k in range(n):
+            y = y_from - 11 - 15 * k
+            lit, shade = ("#68DCAF", "#3FB98B") if y > here_y else ("#CFD1D9", "#B4B7C4")
+            out += (f"<rect x='{TRAIL_X - 3}' y='{y - 9}' width='3' height='9' fill='{lit}'/>"
+                    f"<rect x='{TRAIL_X}' y='{y - 9}' width='3' height='9' fill='{shade}'/>")
+        return out
+    path = dashes(NODE_Y[0] + 55, 2) + dashes(NODE_Y[-1], 4) + "".join(dashes(y, 5) for y in NODE_Y[:-1])
     for i, y in enumerate(NODE_Y):
-        if i == ss.step:
-            continue  # the rocket sits here
-        fill, stroke = (MINT, MINT) if is_done(i) else ("#FFFFFF", "#C9CCD6")
-        nodes += f"<circle cx='{TRAIL_X}' cy='{y}' r='6' fill='{fill}' stroke='{stroke}' stroke-width='2'/>"
-    ticks = "".join(  # short ruled connector from each node to its card
-        f"<line x1='{TRAIL_X + (10 if i % 2 == 0 else -10)}' y1='{y}' x2='{TRAIL_X + (42 if i % 2 == 0 else -42)}' y2='{y}' "
-        f"stroke='{NAVY}' stroke-opacity='.18' stroke-width='1.5'/>"
-        for i, y in enumerate(NODE_Y))
-    trail = svg_uri(
-        f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {MAP_W} {MAP_H}'>"
-        # ahead of the rocket: quiet grey dashes; behind it: mint, the way the site draws its trail
-        f"<line x1='{TRAIL_X}' y1='{TOP_Y}' x2='{TRAIL_X}' y2='{here_y}' stroke='#C9CCD6' {dash}/>"
-        f"<line x1='{TRAIL_X}' y1='{here_y}' x2='{TRAIL_X}' y2='{PAD_Y}' stroke='{MINT}' {dash}/>"
-        f"{ticks}{nodes}</svg>")
+        side = 1 if i % 2 == 0 else -1                         # a row of single pixels out to the card
+        ink = "#68DCAF" if is_done(i) else ("#16203B" if i == ss.step else "#B4B7C4")
+        path += "".join(f"<rect x='{TRAIL_X + side * (14 + 6 * k) - 1}' y='{y - 1}' width='3' height='3' fill='{ink}'/>" for k in range(5))
+        if i != ss.step:                                       # the rocket sits on its own stop
+            path += path_node_rects(TRAIL_X, y, MINT if is_done(i) else "#FFFFFF", MINT_DARK if is_done(i) else "#B4B7C4")
+    trail = svg_uri(f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {MAP_W} {MAP_H}' shape-rendering='crispEdges'>{path}</svg>")
     swoosh = svg_uri(
         "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 16' preserveAspectRatio='none'>"
         f"<path d='M3 11 C80 6 200 4 297 7' fill='none' stroke='{MINT}' stroke-width='7' stroke-linecap='round'/></svg>")
@@ -4326,18 +4384,20 @@ def map_html() -> str:
     for i, ((x, y), s_) in enumerate(zip(STOPS, STEPS)):
         here = i == ss.step
         cls = "here" if here else ("" if is_done(i) or i in ss.visited else "fresh")
-        tick = "<i>✓</i>" if is_done(i) else ""
-        stops += (f'<div class="stop s{i} {cls}" style="left:{x}px;top:{y}px">'
+        tick = "<i></i>" if is_done(i) else ""
+        stops += (f'<div class="stop s{i} {cls}" style="left:{x}px;top:{y}px"><b class="sh"></b>'
                   f'<div class="n">{i + 1:02d}{tick}</div><div class="t">{s_["name"]}</div>'
                   f'<div class="d">{s_["title"]}</div></div>')
-    done = sum(is_done(i) for i in range(len(STEPS)))
-    pct = round(100 * done / len(STEPS))
-    stars = "".join(f'<div class="star" style="left:{x}px;top:{y}px;font-size:{f}px">✦</div>'
-                    for x, y, f in [(TRAIL_X - 92, 30, 12), (TRAIL_X + 84, 16, 16), (TRAIL_X + 150, 52, 10)])
+    ground = "".join(f'<div class="wave c{i}{" flip" if i % 2 else ""}{" alt" if i // 2 % 2 else ""}" style="left:{x}px;top:{y}px"></div>'
+                     for i, (x, y) in enumerate(STOPS))
+    stars = "".join(f'<img class="star" src="{tight_uri("sparkle")}" alt="" style="left:{x}px;top:{y}px;width:{f}px;animation-delay:{-x % 7 * .4:.1f}s">'
+                    for x, y, f in [(TRAIL_X - 124, 40, 10), (TRAIL_X + 122, 14, 15), (TRAIL_X + 158, 42, 10)])
+    won = all(is_done(i) for i in range(len(STEPS)))
     return (f'<style>{INTRO_CSS}</style><div class="mapart">'
             f'{stars_html()}'
-            f'<div class="trail" style="background-image:url(&quot;{trail}&quot;)"></div>'
-            f'{stars}<div class="goal" style="left:{TRAIL_X}px;top:{TOP_Y - 28}px">Your page, live</div>'
+            f'{ground}<div class="trail" style="background-image:url(&quot;{trail}&quot;)"></div>'
+            f'{stars}<div class="goal{" won" if won else ""}" style="left:{TRAIL_X}px;top:{TOP_Y - 34}px"><b></b>'
+            f'<img src="{tight_uri("browser")}" alt=""><span>Your page</span><em><i></i>Live</em></div>'
             f'<div class="hero{" intro" if intro else ""}">'
             f'<h1>{stairs_html()}'
             f'<div class="hbw"><div class="hb"><img class="p0" src="{sprite_uri("guy20")}" alt=""><img class="p1" src="{sprite_uri("salute20")}" alt="">'
@@ -4356,7 +4416,8 @@ def map_html() -> str:
             f'{stops}'
             f'<div class="mra" style="left:{TRAIL_X}px;top:{here_y}px">{ftrail}'
             f'<div class="rocket{fly_cls}" style="{fly_var}'
-            f'background-image:url(&quot;{svg_uri(ROCKET_SVG)}&quot;)"></div></div>'
+            f'background-image:url(&quot;{trail_rocket_uri()}&quot;)"><i style="background-image:url(&quot;{trail_rocket_uri("a")}&quot;)"></i>'
+            f'<i style="background-image:url(&quot;{trail_rocket_uri("b")}&quot;)"></i></div></div>'
             f'</div>')
 
 
@@ -4661,9 +4722,10 @@ with right:
         for i, s_ in enumerate(STEPS):
             st.button(s_["name"], key=f"chip{i}", on_click=jump, args=(i,))
         locked = [i for i in range(len(STEPS)) if not unlocked(i)]
-        st.html("<style>.rail .chip .lk{font-style:normal;font-size:10px;color:#9AA0AE;opacity:0;"
+        st.html("<style>.rail .chip .lk{font:500 14px/1 'Pixelify Sans','Plus Jakarta Sans',system-ui,sans-serif;position:absolute;left:39px;top:14px;font-variant-ligatures:none;opacity:0;"
                 "transition:opacity .3s ease;white-space:nowrap}"
                 + "".join(f".st-key-rail:has(.st-key-chip{i} button:hover) .chip.c{i} .lk{{opacity:1}}"
+                          f".st-key-rail:has(.st-key-chip{i} button:hover) .chip.c{i} .nm{{opacity:0}}"
                           f".st-key-chip{i} button{{cursor:not-allowed}}" for i in locked) + "</style>")
 
 # The rail glide plays once per step change, not again on the next click inside the card.
