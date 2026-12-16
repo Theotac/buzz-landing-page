@@ -93,7 +93,7 @@ ANTHROPIC_API_KEY = "..."
 
 | Name | What it is |
 |---|---|
-| `main` | The live website |
-| `cameron-inside-job-daring` | The newest, bolder version. It goes live once it's merged into `main` |
+| `main` | The live website: the daring version |
+| `cameron-inside-job-daring` | Where the daring version was built. New work goes live once it's merged into `main` |
 | `cameron-inside-job-safe-version` (tag) | The calm version to fall back to |
 | `episodes-v1`, `full-battle` (tags) | Older versions worth keeping |

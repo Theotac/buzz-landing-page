@@ -9,7 +9,7 @@ CARD_H = 650  # the big card and the rail share this height so the connector lin
 # Start page: a launch path. The rocket climbs a dashed trail from Spark (bottom) to Launch (top).
 NAVY, MINT, MINT_DARK = "#16203B", "#68DCAF", "#227E65"
 MAP_W, MAP_H = 1200, 726
-TRAIL_X = 880                    # the trail runs straight up here
+TRAIL_X = 904                    # the trail runs straight up here
 STAR_L, STAR_R = 380, MAP_W + 120          # the star field runs from under "rst" to past the right edge
 PAD_Y, TOP_Y = 700, 62           # launch pad at the bottom, end of the trail at the top
 STOP_W, STOP_H = 212, 84
