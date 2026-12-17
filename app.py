@@ -29,9 +29,11 @@ import time
 import streamlit as st
 
 from buzz.drawings import path_node_rects, sprite_uri, star_tile, svg_uri, tight_uri, trail_rocket_uri
-from buzz.show import HERO_CSS, INTRO_CSS, impact_html, intro_html, ladder_html, stairs_html, stars_html
+from buzz.show import HERO_CSS, INTRO_CSS, impact_html, intro_html, stairs_html, stars_html
 from buzz.show_battle import duel_html
 from buzz.show_mirror import fall_html
+from buzz.show_rake import rake_html
+from looks.paint import paint
 from looks.sizes import (
     CARD_H, CHIP_H, CHIP_Y, FLY_S, MAP_H, MAP_W, MINT, MINT_DARK, NAVY, NODE_Y, STOPS, TOP_Y, TRAIL_X)
 from looks.style import page_style
@@ -41,6 +43,12 @@ from settings import DEMO_OPEN
 
 
 st.set_page_config(page_title="LearnEAI · Build your first landing page", layout="wide")
+
+
+def show(page: str) -> None:
+    """Put a piece of the website on the screen, in the colour picked in settings.py."""
+    st.html(paint(page))
+
 
 # =========================================================================== #
 # CHAPTER 1: MEMORY
@@ -853,7 +861,7 @@ def submit() -> None:
     answer(ss.step, ss.get(f"ci{ss.step}"))
 
 
-st.html(page_style(ss.view))
+show(page_style(ss.view))
 
 # =========================================================================== #
 # CHAPTER 5: MISSION SCREENS
@@ -861,14 +869,14 @@ st.html(page_style(ss.view))
 
 
 def label(text: str) -> None:
-    st.html(f'<div class="lbl">{text}</div>')
+    show(f'<div class="lbl">{text}</div>')
 
 
 def tile(group: str, i: int, inner: str, on: bool, cb, cls: str = "", badge: str = "") -> None:
     """A clickable card: drawn HTML with an invisible button stretched over it."""
     with st.container(key=f"tile_{group}_{i}"):
         b = f' data-n="{badge}"' if badge else ""
-        st.html(f'<div class="tile {cls}{" on" if on else ""}"{b}>{inner}</div>')
+        show(f'<div class="tile {cls}{" on" if on else ""}"{b}>{inner}</div>')
         st.button("Pick", key=f"tb_{group}_{i}", on_click=cb, args=(i,))
 
 
@@ -960,7 +968,7 @@ def pick_motive(i: int) -> None:
 
 def practice() -> None:
     q, taps = QUIZ[ss.step], ss.quiz.get(ss.step, [])
-    st.html(f'<div class="task">{q["task"]}</div>')
+    show(f'<div class="task">{q["task"]}</div>')
     items = q["items"]
 
     def state(n):
@@ -987,10 +995,10 @@ def practice() -> None:
                 tile("quiz", n, f'<div class="ask">{html.escape(items[n][0])}</div>' + cap(f"Prompt {'AB'[n]}"),
                      False, quiz_tap, cls="wt q" + state(n))
     if solved(ss.step):
-        st.html(f'<div class="fb ok"><b>Nice.</b> {q["lesson"]}</div>')
+        show(f'<div class="fb ok"><b>Nice.</b> {q["lesson"]}</div>')
     elif taps:
         last = items[taps[-1]]
-        st.html(f'<div class="fb {"ok" if last[2] else "no"}">{html.escape(last[3])}</div>')
+        show(f'<div class="fb {"ok" if last[2] else "no"}">{html.escape(last[3])}</div>')
 
 
 def step_spark() -> None:
@@ -1069,7 +1077,7 @@ def build_prompt() -> str:
 def step_prompt() -> None:
     chat = (f'<div class="chat"><div class="bubble">{build_prompt()}</div>'
             f'<div class="typing"><i></i><i></i><i></i></div></div>')
-    st.html(f'<div class="tile wt still">{window("Your AI assistant", chat, 1, None, "#FFFFFF")}'
+    show(f'<div class="tile wt still">{window("Your AI assistant", chat, 1, None, "#FFFFFF")}'
             f'{cap("Your brief", "Paste it into any AI tool")}</div>')
 
 
@@ -1082,11 +1090,11 @@ def landing_html(zoom: float = .65) -> str:
 
 def step_launch() -> None:
     style = val("style")
-    st.html(f'<div class="tile wt still">{landing_html()}'
+    show(f'<div class="tile wt still">{landing_html()}'
             f'{cap(html.escape(str(val("name"))), f"{style} style · like {STYLES[style]['ref']}")}</div>')
     got = sum(first_try(i) for i in QUIZ)
     chips = "".join(f'<span class="{"won" if first_try(i) else ""}">{STEPS[i]["name"]}</span>' for i in QUIZ)
-    st.html(f'<div class="score"><b>{got} of {len(QUIZ)}</b> practice tasks right first try {chips}</div>')
+    show(f'<div class="score"><b>{got} of {len(QUIZ)}</b> practice tasks right first try {chips}</div>')
 
 
 SIGNAL = ("<svg viewBox='0 0 18 11' width='17' height='11'><rect x='0' y='7' width='3' height='4' rx='1'/>"
@@ -1137,14 +1145,14 @@ def phone(i: int) -> None:
     now = local_now().strftime("%-H:%M")                   # the visitor's own clock, like the real status bar
     ss.setdefault("chat_t", now)                           # when the chat started
     with st.container(key="phone"):
-        st.html(f'<style>{"".join(css)}</style>'
+        show(f'<style>{"".join(css)}</style>'
                 f'<div class="sbar"><b>{now}</b><span>{SIGNAL}{WIFI}{BATT}</span></div>'
                 f'<div class="phead"><span class="back">‹</span><div class="av"><i class="bh"></i><i class="disk"></i>'
                 f'<img src="{sprite_uri("guy")}" alt=""></div>'
                 f'<div class="who">Buzz <span>›</span></div></div>'
                 f'<div class="plog"><div class="inner"><div class="day">Today {ss.chat_t}</div>{"".join(out)}</div></div>')
         with st.container(key="ask"):
-            st.html(f'<div class="buddy"><img src="{sprite_uri("guy")}" alt=""><i class="shade"></i></div>')
+            show(f'<div class="buddy"><img src="{sprite_uri("guy")}" alt=""><i class="shade"></i></div>')
             if i >= 1:
                 stg = mstate(i)["stage"]
                 ph_ = {"pick": "Pick a card first", "chat": "iMessage"}.get(stg, "All done. Hit Continue.")
@@ -1168,7 +1176,7 @@ def draft_html() -> str:
 def left_inspire() -> None:
     names = list(STYLES)
     # hovering one window grows it and shrinks the other three
-    st.html("<style>.st-key-inspg [class*='st-key-tile_insp_']{transition:transform .45s cubic-bezier(.2,.8,.2,1),"
+    show("<style>.st-key-inspg [class*='st-key-tile_insp_']{transition:transform .45s cubic-bezier(.2,.8,.2,1),"
             "opacity .45s ease,filter .45s ease;position:relative}"
             ".st-key-inspg:has([class*='st-key-tile_insp_']:hover) [class*='st-key-tile_insp_']:not(:hover)"
             "{transform:scale(.8);opacity:.5;filter:saturate(.6)}"
@@ -1185,15 +1193,15 @@ def left_inspire() -> None:
 
 
 def left_draft() -> None:
-    st.html(f'<div class="sofar">Your page so far</div><div class="tile wt still draft">{draft_html()}</div>')
+    show(f'<div class="sofar">Your page so far</div><div class="tile wt still draft">{draft_html()}</div>')
 
 
 def left_prompt() -> None:
-    st.html(f'<div class="brief">{build_prompt()}</div>')
+    show(f'<div class="brief">{build_prompt()}</div>')
 
 
 def left_launch() -> None:
-    st.html(f'<div class="tile wt still draft">{landing_html(.42)}</div>')
+    show(f'<div class="tile wt still draft">{landing_html(.42)}</div>')
 
 
 # ---- missions 2 to 7: the left side of the card ---------------------------------------------- #
@@ -1274,7 +1282,7 @@ def live_url() -> str:
 def left_mission(i: int) -> None:
     st_ = mstate(i)
     if st_["stage"] == "pick":
-        st.html("<style>.st-key-pickg [class*='st-key-tile_pick_']{transition:transform .45s cubic-bezier(.2,.8,.2,1),"
+        show("<style>.st-key-pickg [class*='st-key-tile_pick_']{transition:transform .45s cubic-bezier(.2,.8,.2,1),"
                 "opacity .45s ease,filter .45s ease;position:relative}"
                 ".st-key-pickg:has([class*='st-key-tile_pick_']:hover) [class*='st-key-tile_pick_']:not(:hover)"
                 "{transform:scale(.8);opacity:.5;filter:saturate(.6)}"
@@ -1293,13 +1301,13 @@ def left_mission(i: int) -> None:
     win = window(live_url() if ss.page.get("live") else "yourpage.com", student_site(w=920), .42, None,
                  STYLES[ss.style or "Clean"]["bg"])
     if i == 6 and ss.page.get("live"):
-        st.html(f'<div class="sofar">Live</div><div class="tile wt still draft">{win}</div>'
+        show(f'<div class="sofar">Live</div><div class="tile wt still draft">{win}</div>'
                 f'<div class="cap"><b>Your page is live</b>'
                 f'<a href="https://{live_url()}" target="_blank" rel="noopener">{live_url()} ↗</a></div>')
     else:
-        st.html(f'<div class="sofar">Your page so far</div><div class="tile wt still draft">{win}</div>')
+        show(f'<div class="sofar">Your page so far</div><div class="tile wt still draft">{win}</div>')
     # keep the page centred in its window, whatever width the browser gives the window
-    st.html("<style>.tile.draft .wview{display:flex;justify-content:center}.tile.draft .wview>div{flex:none}</style>")
+    show("<style>.tile.draft .wview{display:flex;justify-content:center}.tile.draft .wview>div{flex:none}</style>")
 
 
 LEFTS = [left_inspire] + [(lambda i=i: left_mission(i)) for i in range(1, 7)]
@@ -1540,11 +1548,10 @@ def map_html() -> str:
             f'<div class="hero{" intro" if intro else ""}">'
             f'<h1>{stairs_html()}'
             f'<div class="hbw"><div class="hb"><img class="p0" src="{sprite_uri("guy20")}" alt=""><img class="p1" src="{sprite_uri("salute20")}" alt="">'
-            f'<img class="p2" src="{sprite_uri("sitlong")}" alt=""><img class="p6" src="{sprite_uri("lielong")}" alt=""><img class="p3" src="{sprite_uri("back20")}" alt="">'
-            f'<img class="p4" src="{sprite_uri("backl20")}" alt=""><img class="p5" src="{sprite_uri("backr20")}" alt="">'
+            f'<img class="p2" src="{sprite_uri("dead20")}" alt="">'
+            f''
             f'<img class="p7" src="{sprite_uri("backstand20")}" alt=""><img class="p8" src="{sprite_uri("backgun20")}" alt=""></div></div>'
-            f'{fall_html()}{duel_html()}'
-            f'{ladder_html()}'
+            f'{fall_html()}{duel_html()}{rake_html()}'
             f'<div class="ts"><img src="{sprite_uri("telescope")}" alt=""></div><i class="shoot"></i>{impact_html()}'
             f'<div class="hr"><img src="{sprite_uri("rocket")}" alt=""><img class="fire" src="{sprite_uri("rocketf")}" alt=""></div>'
             f'<div class="ufo"><i class="beam"></i><img src="{sprite_uri("wedge")}" alt=""></div>'
@@ -1580,18 +1587,18 @@ _left = sum(not is_done(i) for i in range(ss.step, len(STEPS)))
 _under = svg_uri("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'>"
                  f"<path d='M2 5 C60 2 140 2 198 4' fill='none' stroke='{MINT}' stroke-width='3' stroke-linecap='round'/></svg>")
 with st.container(horizontal=True, vertical_alignment="center", key="banner"):
-    st.html(f'<div class="bt">Build your first landing page: '
+    show(f'<div class="bt">Build your first landing page: '
             f'<span style="background-image:url(&quot;{_under}&quot;)">launch it this week</span></div>')
     st.button("Start  →" if ss.view == "map" and not ss.visited else "Continue  →", key="banner_go", on_click=banner_go)
-    st.html(f'<div class="left"><b>{_left}</b>{"mission" if _left == 1 else "missions"} left</div>')
+    show(f'<div class="left"><b>{_left}</b>{"mission" if _left == 1 else "missions"} left</div>')
 
 with st.container(horizontal=True, vertical_alignment="center", key="top"):
-    st.html('<div class="topbar"><div class="brand">LearnEAI<span>Build your first landing page</span></div></div>')
+    show('<div class="topbar"><div class="brand">LearnEAI<span>Build your first landing page</span></div></div>')
     with st.container(horizontal=True, vertical_alignment="center", key="navlinks"):
         st.button("Overview", key="nav_map", on_click=to_map)
         st.button("Exercises", key="nav_card", on_click=jump, args=(ss.step,))
 
-st.html("""<style>
+show("""<style>
 /* conversation */
 .log { display:flex; flex-direction:column-reverse; overflow-y:auto; scrollbar-width:none; padding:2px 2px 6px;
   mask-image:linear-gradient(to bottom, transparent 0, #000 28px); }
@@ -1739,10 +1746,10 @@ st.html("""<style>
 
 </style>""")
 
-st.html(f"<style>{HERO_CSS}</style>")
+show(f"<style>{HERO_CSS}</style>")
 if ss.view == "map":
     with st.container(key="map"):
-        st.html(map_html())
+        show(map_html())
         for i, s_ in enumerate(STEPS):
             st.button(s_["name"], key=f"stop{i}", on_click=jump, args=(i,))
     if ss.fly_from is not None:
@@ -1761,7 +1768,7 @@ if ss.view == "map":
 # slides in from the side it came from. New animation names per step make them replay.
 _pk = f"{ss.step}{ss.dir}"
 _dx = 34 if ss.dir == "f" else -34
-st.html(f"""<style>
+show(f"""<style>
 .st-key-card {{ animation: pop{_pk} 1.25s cubic-bezier(.2,.75,.25,1) both !important; }}
 @keyframes pop{_pk} {{
   0%   {{ transform: scale(.965) translateY(8px); }}
@@ -1791,8 +1798,8 @@ def card_stars_html() -> str:
             f'<div class="twinkles">{tw}</div></div>')
 
 
-st.html(card_stars_html())
-st.html("""<style>
+show(card_stars_html())
+show("""<style>
 .cardstars { position:fixed; inset:0; z-index:0; pointer-events:none; }
 .cardstars .stars, .cardstars .twinkles { position:absolute; inset:0; }
 /* a halo: clear right behind the card, stars around it, fading out towards the screen edges */
@@ -1841,12 +1848,12 @@ with left:
         ph = phase(ss.step)
         with st.container(key=f"pane{ss.step}{ph}{ss.dir}"):
             if ph == "p":
-                st.html(f'<div class="title">{QUIZ[ss.step]["title"]}</div>')
+                show(f'<div class="title">{QUIZ[ss.step]["title"]}</div>')
                 practice()
             else:
                 lc, rc = st.columns([1.32, 1], gap="large", vertical_alignment="center")
                 with lc:
-                    st.html(f'<div class="title">{step["title"]}</div>')
+                    show(f'<div class="title">{step["title"]}</div>')
                     LEFTS[ss.step]()
                     nav_buttons()
                 with rc:
@@ -1855,12 +1862,12 @@ with left:
 
 with right:
     with st.container(key="rail"):
-        st.html(rail_html(ss.step))
+        show(rail_html(ss.step))
         # Invisible buttons laid exactly over each small card, so the cards are clickable.
         for i, s_ in enumerate(STEPS):
             st.button(s_["name"], key=f"chip{i}", on_click=jump, args=(i,))
         locked = [i for i in range(len(STEPS)) if not unlocked(i)]
-        st.html("<style>.rail .chip .lk{font:500 14px/1 var(--pixel);position:absolute;left:39px;top:14px;font-variant-ligatures:none;opacity:0;"
+        show("<style>.rail .chip .lk{font:500 14px/1 var(--pixel);position:absolute;left:39px;top:14px;font-variant-ligatures:none;opacity:0;"
                 "transition:opacity .3s ease;white-space:nowrap}"
                 + "".join(f".st-key-rail:has(.st-key-chip{i} button:hover) .chip.c{i} .lk{{opacity:1}}"
                           f".st-key-rail:has(.st-key-chip{i} button:hover) .chip.c{i} .nm{{opacity:0}}"

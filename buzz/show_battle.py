@@ -498,7 +498,7 @@ def _duel_css(F: dict, pc) -> str:
 
 
 def duel_html() -> str:
-    if EPISODE != "battle":
+    if "battle" not in EPISODE:
         return ""
     import random as _r
     rnd = _r.Random(8)

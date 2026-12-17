@@ -1,4 +1,4 @@
-"""THE DRAWINGS: Buzz, his rocket, the moon and the little icons, as pixel art.
+"""THE DRAWINGS: Buzz, his rocket, the rake, the angel and the little icons, as pixel art.
 
 Each sprite is a list of rows; every character is one pixel, coloured by PALETTE ('.' is empty).
 """
@@ -253,56 +253,7 @@ for _n, _g in _big_poses().items():
     SPRITES[_n] = ["".join(r) for r in _g]
 
 
-def _ladder(cells_w, cells_h, x0, y0, x1, y1):
-    """A pixel ladder from (x0,y0) to (x1,y1) in a cells_w x cells_h grid: two navy rails, mint rungs."""
-    import math
-    g = [["."] * cells_w for _ in range(cells_h)]
-    L = math.hypot(x1 - x0, y1 - y0)
-    ux, uy = (x1 - x0) / L, (y1 - y0) / L
-    nx, ny = -uy, ux
-    for y in range(cells_h):
-        for x in range(cells_w):
-            cx, cy = x + .5 - x0, y + .5 - y0
-            u, d = cx * ux + cy * uy, cx * nx + cy * ny
-            if -.5 <= u <= L + .5:
-                if abs(abs(d) - 2.2) < .62:
-                    g[y][x] = "k"
-                elif abs(d) < 1.7 and abs((u % 3.4) - 1.7) < .5:
-                    g[y][x] = "G"
-    return ["".join(r) for r in g]
-
-
-def _moon(n=36):
-    """A pixel crescent moon like the DreamWorks one: a big 'C' opening to the right, navy outline, soft shading.
-    Also returns where the string ties on (its upper horn) and where someone would sit (low in the curve)."""
-    import math
-    cx, cy, R = n / 2 - .5, n / 2 - .5, n / 2 - 1.2
-    ix, iy, r = cx + n * .3, cy - n * .04, R * .8
-    inside = lambda x, y: math.hypot(x - cx, y - cy) <= R and math.hypot(x - ix, y - iy) > r  # noqa: E731
-    g = [["."] * n for _ in range(n)]
-    for y in range(n):
-        for x in range(n):
-            if inside(x, y):
-                d = (x - cx) * .45 + (y - cy) * .8      # lit from the upper left
-                g[y][x] = "m" if d < 3 else "M"
-    out = [r_[:] for r_ in g]
-    for y in range(n):
-        for x in range(n):
-            if g[y][x] != "." and any(not (0 <= y + dy < n and 0 <= x + dx < n) or g[y + dy][x + dx] == "."
-                                      for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                out[y][x] = "k"
-    for x_, y_ in ((6, 14), (7, 14), (6, 15), (9, 22), (10, 22), (5, 20)):    # a few craters
-        if out[y_][x_] in "mM":
-            out[y_][x_] = "c"
-    rows = ["".join(r_) for r_ in out]
-    top = max(((y, x) for y in range(5) for x in range(n) if rows[y][x] != "."), key=lambda p_: p_[1])  # upper horn tip
-    sx = round(ix - r * .55)                                    # low in the curve, a little left of its bottom
-    sy = min(y for y in range(n) if rows[y][sx] != "." and y > cy)
-    return rows, (top[1], top[0]), (sx, sy)
-
-
 PALETTE.update({"m": "#FFF3C4", "M": "#F7DF8E", "c": "#EBD9A0"})
-SPRITES["moon"], MOON_HORN, MOON_SEAT = _moon()
 
 
 def _salute():
@@ -331,143 +282,7 @@ def _salute():
 SPRITES["salute20"] = _salute()
 
 
-def _backs():
-    """Back views for hanging off the moon by both hands: arms up, helmet seen from behind (a small mint pack on
-    his back), looking straight ahead, to the left, or to the right."""
-    base = _big_poses()["guy20"]
-
-    def make(look):
-        g = [r[:] for r in base]
-        for y in range(11, 16):                    # no visor from behind: all helmet
-            for x in range(8, 16):
-                g[y][x] = "w"
-        if look == "l":
-            for y in (12, 13):
-                g[y][8] = "g"; g[y][9] = "k"
-        if look == "r":
-            for y in (12, 13):
-                g[y][15] = "g"; g[y][14] = "k"
-        for y, xs in ((17, (7, 16)), (18, (6, 7, 16, 17)), (19, (6, 7, 16, 17))):   # side arms off
-            for x in xs:
-                g[y][x] = "."
-        g[18][8] = "k"; g[18][15] = "k"; g[19][8] = "k"; g[19][15] = "k"
-        for y in range(16, 20):                    # a little life-support pack
-            for x in range(9, 15):
-                g[y][x] = "k" if y in (16, 19) or x in (9, 14) else ("g" if y == 17 else "E")
-        white = set()
-        for x0 in (4, 17):                         # both arms straight up, mittens on top
-            for y in range(6, 17):
-                white |= {(y, x0), (y, x0 + 1)}
-            white |= {(4, x0), (4, x0 + 1), (5, x0 - 1), (5, x0), (5, x0 + 1), (5, x0 + 2)}
-        white |= {(16, 6), (16, 17), (15, 6), (15, 17)}
-        for (y, x) in white:
-            if g[y][x] == ".":
-                g[y][x] = "w"
-        out = [r[:] for r in g]
-        for (y, x) in white:
-            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                yy, xx = y + dy, x + dx
-                if 0 <= yy < 24 and 0 <= xx < 24 and g[yy][xx] == ".":
-                    out[yy][xx] = "k"
-        return ["".join(r) for r in out]
-    return {"back20": make(""), "backl20": make("l"), "backr20": make("r")}
-
-
-SPRITES.update(_backs())
-# the moon goes pale and cool like the DreamWorks one, and we note the tip of its lower horn (where he catches himself)
 PALETTE.update({"m": "#F3F6FF", "M": "#CBD8F2", "c": "#B9C8E8"})
-MOON_TIP = max(((y, x) for y in range(18, 36) for x in range(36) if SPRITES["moon"][y][x] != "."), key=lambda p_: p_[1])
-MOON_TIP = (MOON_TIP[1], MOON_TIP[0])
-
-
-def _paint(cells):
-    """cells: {(y, x): colour}; adds a navy outline around them on a 24x24 grid."""
-    g = [["."] * 24 for _ in range(24)]
-    for (y, x), c in cells.items():
-        g[y][x] = c
-    out = [r[:] for r in g]
-    for (y, x) in cells:
-        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            yy, xx = y + dy, x + dx
-            if 0 <= yy < 24 and 0 <= xx < 24 and g[yy][xx] == ".":
-                out[yy][xx] = "k"
-    return ["".join(r) for r in out]
-
-
-def _rect(cells, y0, y1, x0, x1, c):
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            cells[(y, x)] = c
-
-
-def _sit_long():
-    """Sitting in profile, facing right like the DreamWorks kid: a long body, legs stretched out along the
-    moon with the knees bent, hands forward on the rod."""
-    c = {}
-    _rect(c, 3, 10, 2, 9, "w")                       # helmet
-    for y, x in ((3, 2), (3, 9), (10, 2), (10, 9)):
-        c.pop((y, x))
-    _rect(c, 5, 8, 6, 9, "g"); c[(5, 9)] = "G"; c[(8, 6)] = "G"   # visor, looking right
-    _rect(c, 11, 16, 3, 8, "w")                       # long torso
-    _rect(c, 11, 15, 1, 2, "E")                       # life-support pack
-    c[(13, 5)] = "g"; c[(13, 6)] = "g"                # chest panel
-    _rect(c, 15, 17, 8, 16, "w")                      # thighs, out along the moon
-    _rect(c, 17, 21, 15, 17, "w")                     # shins hanging down
-    _rect(c, 21, 22, 15, 19, "E")                     # boots
-    _rect(c, 12, 13, 8, 12, "w")                      # short arm, forward
-    _rect(c, 11, 13, 13, 14, "w")                     # mitten on the rod
-    return _paint(c)
-
-
-def _lie_long():
-    """Lying back in the curve, hands behind the helmet, one knee up."""
-    c = {}
-    _rect(c, 9, 15, 1, 7, "w")                        # helmet, tipped back
-    for y, x in ((9, 1), (9, 7), (15, 1), (15, 7)):
-        c.pop((y, x))
-    _rect(c, 10, 12, 5, 7, "g")
-    _rect(c, 13, 16, 8, 14, "w")                      # body, long and flat
-    c[(14, 10)] = "g"; c[(14, 11)] = "g"
-    _rect(c, 7, 8, 2, 5, "w")                         # elbow behind the head
-    _rect(c, 15, 16, 15, 18, "w")                     # one leg out...
-    _rect(c, 16, 17, 19, 21, "E")
-    _rect(c, 11, 14, 15, 16, "w")                     # ...the other knee up
-    _rect(c, 9, 11, 17, 18, "w")
-    _rect(c, 12, 14, 19, 20, "w")
-    _rect(c, 15, 15, 19, 21, "E")
-    return _paint(c)
-
-
-def _hang_short():
-    """Hanging by both hands, back to us, short arms."""
-    c = {}
-    _rect(c, 9, 16, 7, 16, "w")                       # helmet seen from behind
-    for y, x in ((9, 7), (9, 16), (16, 7), (16, 16)):
-        c.pop((y, x))
-    _rect(c, 17, 20, 8, 15, "w")                      # body
-    _rect(c, 17, 19, 9, 14, "E"); _rect(c, 18, 18, 10, 13, "g")   # pack
-    _rect(c, 21, 22, 8, 10, "E"); _rect(c, 21, 22, 13, 15, "E")   # boots
-    for x0 in (4, 18):                                # short arms up, little mittens, a gap from the helmet
-        _rect(c, 7, 13, x0, x0 + 1, "w")
-        _rect(c, 5, 6, x0 - (x0 == 18) * 0, x0 + 1, "w")
-        c[(14, x0 + (1 if x0 == 4 else 0))] = "w"
-        c[(15, 6 if x0 == 4 else 17)] = "w"
-    return _paint(c)
-
-
-def _look(rows, side):
-    rows = [list(r) for r in rows]
-    x = 8 if side == "l" else 15
-    for y in (12, 13):
-        rows[y][x] = "g"
-    return ["".join(r) for r in rows]
-
-
-SPRITES["sitlong"] = _sit_long()
-SPRITES["lielong"] = _lie_long()
-SPRITES["back20"] = _hang_short()
-SPRITES["backl20"] = _look(SPRITES["back20"], "l")
-SPRITES["backr20"] = _look(SPRITES["back20"], "r")
 
 
 # a little launch stand: the rocket rests on it, clear of the pad
@@ -477,30 +292,6 @@ SPRITES["stand"] = ["...kkkkkkkk...",
                     "...k.k..k.k...",
                     "..k..k..k..k..",
                     ".kk.kk..kk.kk."]
-
-
-def _lie_clear():
-    """Lying on his back, readable even as a silhouette: round helmet, slim body, one knee up, one leg out."""
-    c = {}
-    for y in range(9, 17):                            # round helmet
-        for x in range(1, 9):
-            if (y - 12.5) ** 2 + (x - 4.5) ** 2 <= 13:
-                c[(y, x)] = "w"
-    for y, x in ((11, 6), (11, 7), (12, 6), (12, 7), (13, 7)):
-        c[(y, x)] = "g"                               # visor, looking up
-    _rect(c, 14, 16, 9, 15, "w")                      # slim body
-    c[(15, 11)] = "g"
-    for k in range(4):                                # thigh up to the knee...
-        _rect(c, 13 - k, 14 - k, 15 + k, 16 + k, "w")
-    for k in range(4):                                # ...shin back down
-        _rect(c, 11 + k, 12 + k, 19 + k // 2, 20 + k // 2, "w")
-    _rect(c, 15, 16, 20, 22, "E")                     # boot
-    _rect(c, 16, 17, 15, 19, "w")                     # other leg, flat out
-    _rect(c, 17, 18, 19, 20, "E")
-    return _paint(c)
-
-
-SPRITES["lielong"] = _lie_clear()
 
 
 def _cruiser():
@@ -714,6 +505,45 @@ SPRITES["pistol"] = ["...kkkkkkkkkkkkkkk",
                      ".kdddk............",
                      "kdddk.............",
                      "kkkkk............."]
+
+
+# ---- the rake scene: Buzz out cold, his hollow self, the rake (lying down and standing up) and the angel
+PALETTE.update({"t": "#DDAF70", "T": "#B07F42", "i": "#59627A", "x": "#C9FFEC", "X": "#2F6C78", "z": "#7FE9C6"})
+
+
+def _rake_scene():
+    dead = [list(r) for r in SPRITES["guy20"]]
+    for y in range(11, 16):                              # the light in his visor is out: two crosses
+        for x in range(8, 16):
+            dead[y][x] = "k"
+    for y, row in ((20, ".......kwwwkkwwwk......."), (21, "......kwwwk..kwwwk......"),
+                   (22, "......kwwk....kwwk......"), (23, "......kkkk....kkkk......")):   # his legs flop apart
+        dead[y] = list(row)
+    for y, r in enumerate(dead):
+        dead[y] = ["e" if c in "gG" else c for c in r]
+    for x0 in (8, 13):
+        for y, x in ((12, 0), (12, 2), (13, 1), (14, 0), (14, 2)):
+            dead[y][x0 + x] = "g"
+    ghost = ["".join({"k": "x", "w": "X", "g": "z", "G": "x"}.get(c, c) for c in r) for r in SPRITES["guy20"]]
+    # standing: the ash handle on top, the steel comb at the bottom
+    up = ["......ktTk....."] * 25
+    up[0] = "......kkkk....."
+    up += [".....kkiikk....", "kkkkkkkiikkkkkk", "kiiiiiiiiiiiiik", "kikikikikikikik", "kikikikikikikik", "kikikikikikikik",
+           "kkkkkkkkkkkkkkk"]
+    # lying: the comb with its teeth up, the handle flat on the ground
+    down = ["kkkkkkkkkkkkk" + "." * 29] + ["kikikikikikik" + "." * 29] * 2 + [
+            "kikikikikikikk" + "k" * 28, "kiiiiiiiiiiiii" + "t" * 27 + "k", "kkkkkkkkkkkkkk" + "T" * 27 + "k",
+            "............." + "k" * 29]
+    half = [".........yyyy", "........y....", ".........yyyy", ".............", ".........kkkk", "........kyyyy",
+            "..kk....kyyyy", ".kwwk...kyyss", "kwwwwk..kysss", "kwwwwwk.kysks", "kwwBwwwkkysks", ".kwwBwwwksPss",
+            ".kwBwwBwwkkss", "..kwwBwwwkwww", "...kkwwkkwwww", ".....kkkwwwyy", "......kwwwwww", "......kwwwwww",
+            ".....kwwwwwww", ".....kwwwEwww", ".....kwwwEwww", "......kwwkwwk", ".......kk.kk."]
+    arm = [".kkkkkkkkkk", "ksswwwwwwww", "ksswwwwwwww", ".kkkkkkkkkk"]
+    return {"dead20": ["".join(r) for r in dead], "ghost20": ghost, "rakeup": up, "rakedown": down,
+            "angel": [r + r[::-1] for r in half], "angelarm": arm}
+
+
+SPRITES.update(_rake_scene())
 
 
 # ---- the trail rocket: Buzz's rocket cut to 12x20, with two flame frames that flicker

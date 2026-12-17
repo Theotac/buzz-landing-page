@@ -36,9 +36,10 @@ missions/           WHAT IT SAYS
   pictures/           screenshots of the 4 example websites in mission 1
 
 buzz/               BUZZ, THE ASTRONAUT
-  drawings.py         the pixel drawings: Buzz, his rocket, the moon, the icons
-  show.py             what he does on the overview: says hello, hops, flies, falls
-  show_mirror.py      the scene with the mirror and his dark twin
+  drawings.py         the pixel drawings: Buzz, his rocket, the rake, the angel, the icons
+  show.py             what he does on the overview: says hello, hops, flies his rocket
+  show_rake.py        the scene with the rake and the angel
+  show_mirror.py      the black hole, and the scene with the mirror and his dark twin
   show_battle.py      the scene with the wand battle
   stage.py            how long each scene takes, and where everything stands
 
@@ -46,6 +47,7 @@ looks/              HOW IT LOOKS
   style.py            colours, fonts, boxes and buttons
   sizes.py            how big things are and where they sit
   ripple.py           the background rippling when you hover over a mission
+  paint.py            repaints the website in another colour (a switch in settings.py)
 ```
 
 The rest is housekeeping: `requirements.txt` (what to install), `.streamlit/` (theme colours) and `.github/`
@@ -58,16 +60,18 @@ The rest is housekeeping: `requirements.txt` (what to install), `.streamlit/` (t
 | the missions' names, the ideas or the example answers | `missions/words.py` |
 | what Buzz asks in the missions | `app.py`, chapters 2 and 3 |
 | how Buzz chats | `app.py`, chapter 4 |
-| which scene Buzz plays on the overview | `settings.py`, `EPISODE` |
+| which scenes Buzz plays on the overview | `settings.py`, `EPISODE` |
 | whether you can skip ahead to any mission | `settings.py`, `DEMO_OPEN` |
 | the pixel font on the mission cards | `settings.py`, `PIXEL_FONT` |
 | colours, fonts and boxes | `looks/style.py` |
 | how Buzz is drawn | `buzz/drawings.py` |
 
-Buzz has 3 scenes to choose from. They all start with him slipping off the heading into the dark:
+Buzz has 4 scenes to choose from. The website plays `"rake"` and then `"blackhole"`. The last three start with him slipping off the heading
+into the dark:
 
 | `EPISODE` | What happens | Length |
 |---|---|---|
+| `"rake"` | He steps on a rake and dies. His hollow self wanders around, makes a deal with an angel and gets his life back | 1 min 15 |
 | `"blackhole"` | A black hole swallows him, and a bit later he drops back in | 20 seconds |
 | `"mirror"` | He meets his dark twin in a mirror | 50 seconds |
 | `"battle"` | The twin climbs out and they fight with wands | 1 min 40 |

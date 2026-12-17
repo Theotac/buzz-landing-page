@@ -454,7 +454,9 @@ def _fall_css(F: dict, pc) -> str:
 
 
 def fall_html() -> str:
-    if EPISODE == "blackhole":
+    if not set(EPISODE) - {"rake"}:
+        return ""
+    if "blackhole" in EPISODE:
         return _fall_html_full().split('<div class="fplat">')[0]
     return _fall_html_full()
 

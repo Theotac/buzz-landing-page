@@ -11,6 +11,8 @@ import struct
 import zlib
 from functools import lru_cache
 
+from looks.paint import paint_rgb
+
 PX = 2                      # one drawn pixel, in screen pixels
 TILE = 4                    # a tile is 4x4 of them
 FRAMES = 30
@@ -18,6 +20,8 @@ WAVE = 13.0                 # from crest to crest, in drawn pixels
 FACE, LIGHT, SHADE = (239, 237, 232), (255, 255, 254), (222, 221, 214)      # the page's own cream, lit and shaded
 WALL, FLOOR = (186, 196, 190), (213, 217, 209)                              # a tile's side, and what's under it
 STAR, MINT = (148, 184, 174), (104, 220, 175)
+
+FACE, LIGHT, SHADE, WALL, FLOOR, STAR, MINT = map(paint_rgb, (FACE, LIGHT, SHADE, WALL, FLOOR, STAR, MINT))
 
 
 def _mix(a, b, t):

@@ -1,16 +1,17 @@
 """BUZZ'S SHOW on the overview.
 
-He says hello, hops along the heading, flies his rocket, climbs down to the moon, and falls into the black hole.
-The later scenes have their own files: show_mirror.py and show_battle.py.
+He says hello, hops along the heading, flies his rocket, and then has his big episode.
+The episodes have their own files: show_rake.py, show_mirror.py (with the black hole) and show_battle.py.
 """
 
 from buzz.drawings import sprite_uri, star_tile, svg_uri
 from buzz.show_battle import _duel_css
 from buzz.show_mirror import _fall_css
+from buzz.show_rake import _rake_css, rake_trip
 from buzz.stage import (
-    ABDUCT_T, BH, BW, CARD_T, DEP, DUEL_T, FLY_T, FS, HOP_T, HORN_Y, HOV_X, HOV_Y, IMP, INTRO_T, LAD_X, LAD_Y0,
-    LAD_Y1, LP, M1, MOON_L, MOON_S, MW, PAD, PULL_DY, PULL_T, PY, RK_S, RK_X, RK_Y, SEAT, SLOW, SPOT, STAND_Y,
-    STEPS_XY, STEP_W, TIP)
+    ABDUCT_T, BH, BW, CARD_T, DEP, DUEL_T, FLY_T, FS, HOP_T, HOV_X, HOV_Y, IMP, INTRO_T, 
+    LP, M1, MW, PAD, PULL_DY, PULL_T, PY, RK_S, RK_X, RK_Y, SLOW, SPOT, STAND_Y,
+    STEPS_XY, STEP_W)
 from looks.sizes import MAP_H, MINT, PIX_CORNERS, STAR_L, STAR_R
 from settings import EPISODE
 
@@ -68,100 +69,8 @@ def _hero_css() -> str:
         lands.append((x, t + .55))
         return t + .78
 
-    hangs, sits, lad_ev, rope_ev, fish_ev, moon_land, backs, backl, backr, sil_ev, lies = [], [], [], [], [], [], [], [], [], [], []
-
-    def ladder_trip(t):
-        """From the 't' down a long ladder, then down a string onto a little pixel moon, where he sits and fishes
-        for stars for a while, like the kid on the DreamWorks moon. Then all the way back up. About 30s."""
-        t_l = t
-        x0, y0 = SPOT[443][0] and 443, SPOT[443][1]
-        at(t, x0, y0); t += 1.4                                 # the ladder unrolls downwards
-        t = hop(t, (x0, y0), (LAD_X, LAD_Y0), h=14)              # step across onto it
-        n = 12
-        for i in range(1, n + 1):                               # down, rung by rung, at a cruise
-            ya, yb = LAD_Y0 + (LAD_Y1 - LAD_Y0) * (i - 1) / n, LAD_Y0 + (LAD_Y1 - LAD_Y0) * i / n
-            at(t + .15, LAD_X, (ya + yb) / 2 - 3)
-            at(t + .3, LAD_X, yb)
-            t += .3
-        at(t + .3, LAD_X, LAD_Y1)
-        t_r = t                                                  # the moon swings down on its string
-        t += 1.3
-        # he grabs the string under the ladder and slides down it, hands over his head, back to us
-        sy_top, sy_low = LAD_Y1 + 14, HORN_Y - 22
-        backs.append((t, t + 1.4))
-        at(t + .2, LAD_X, sy_top)
-        at(t + 1.3, LAD_X, sy_low, ease="cubic-bezier(.45,0,.75,.6)")
-        t += 1.4
-        sx, sy = SEAT
-        tx_, ty_ = TIP
-        S_ = .56
-        # he lets go of the string and drops onto the moon...
-        at(t, LAD_X, sy_low, .95, 1.05, ease=down)
-        at(t + .55, sx - 6, sy, .66 * S_ / .56, .44, ease="ease-out")
-        moon_land.append(t + .55)
-        at(t + .7, sx - 6, sy - 3, S_, S_)
-        # ...wobbles, loses his balance towards the horn...
-        at(t + .9, sx, sy, S_, S_, rot=16)
-        at(t + 1.1, sx + 4, sy, S_, S_, rot=-18)
-        at(t + 1.32, sx + 10, sy - 2, S_, S_, rot=26)
-        # ...slips off the tip and catches it with both hands, back to us
-        hy = ty_ + 33                                            # hanging: hands on the edge, feet below
-        at(t + 1.55, tx_ + 2, hy + 6, S_, S_, rot=8, ease=down)
-        t_hang = t + 1.55
-        at(t + 1.75, tx_ + 2, hy, S_, S_, rot=-5)
-        at(t + 2.0, tx_ + 2, hy + 2, S_, S_, rot=3)
-        at(t + 2.3, tx_ + 2, hy, S_, S_)
-        t += 2.3
-        backs.append((t_hang, t + .5)); t += .5                   # hangs there a moment...
-        backl.append((t, t + .6)); at(t + .6, tx_ + 2, hy, S_, S_); t += .6    # ...looks left...
-        backr.append((t, t + .6)); at(t + .6, tx_ + 2, hy, S_, S_); t += .6    # ...and right...
-        backs.append((t, t + 1.0))
-        at(t + .6, tx_ + 2, hy - 18, S_, S_, ease="cubic-bezier(.5,0,.4,1)")   # ...pulls himself up...
-        at(t + 1.0, tx_ - 4, ty_ - 1, S_, S_)
-        t += 1.0
-        at(t + .45, sx, sy, S_, S_, ease=up)                       # ...and shuffles back into the curve
-        t += .5
-        t_sit = t
-        sil_ev.append((t_sit, None))
-        px_ = 3 * S_                                             # one sprite pixel, on screen
-        ax, ay = sx + 7 * px_, sy + 5 * px_                       # so his seat, not his feet, is on the moon
-        at(t + .01, ax, ay, S_, S_)
-        for k_ in range(2):                                      # sits in profile, fishing, a slow sway
-            at(t + .9, ax, ay, S_, S_, rot=2, ease="ease-in-out")
-            at(t + 1.8, ax, ay, S_, S_, rot=-1.5, ease="ease-in-out")
-            t += 1.8
-        fish_ev.append((t_sit + .8, t - .3))
-        sits.append((t_sit, t))
-        lies.append((t, t + 3.2))                               # then lies back in the curve, one knee up
-        lx, ly = sx + 3 * px_, sy + 7 * px_
-        at(t + .01, lx, ly, S_, S_, rot=-8)
-        at(t + 3.2, lx, ly, S_, S_, rot=-8)
-        t += 3.2
-        sits.append((t, t + .5))
-        at(t + .5, ax, ay, S_, S_)
-        t += .5
-        sil_ev[-1] = (t_sit, t + .1)
-        # a jump back up onto the string, then hand over hand up to the ladder
-        at(t + .15, sx, sy, .62, .5)
-        at(t + .3, sx, sy, .52, .66, ease=up)
-        at(t + .85, LAD_X, sy_low, 1, 1)
-        t += .9
-        backs.append((t, t + 1.5))
-        for k_ in range(1, 7):
-            at(t + .25 * k_, LAD_X, sy_low + (LAD_Y1 - sy_low) * k_ / 6 + (2 if k_ % 2 else 0))
-        t += 1.5
-        rope_ev.append((t_r, t + .3))
-        for i in range(n - 1, -1, -1):                           # and up the ladder
-            ya, yb = LAD_Y0 + (LAD_Y1 - LAD_Y0) * (i + 1) / n, LAD_Y0 + (LAD_Y1 - LAD_Y0) * i / n
-            at(t + .16, LAD_X, (ya + yb) / 2 - 4)
-            at(t + .32, LAD_X, yb)
-            t += .32
-        t = hop(t + .2, (LAD_X, LAD_Y0), (x0, y0), h=14)
-        lad_ev.append((t_l, t))
-        return t + .6
-
-    FALL = {}
-    bst, bgn = [], []
+    FALL, RAKE = {}, {}
+    bst, bgn, dead = [], [], []          # when he shows his back, holds the pistol, lies there
 
     def fall_trip(t):
         """He jumps on the 'r' of 'your', slips off its edge and tumbles down while the page goes dark. A black
@@ -189,7 +98,7 @@ def _hero_css() -> str:
         at(t + .6, fx + 3, fy - 5, rot=392, ease=io)                # floating, slowly turning towards it
         at(t + 1.2, fx, fy, rot=400)
         t += 1.2
-        if EPISODE == "blackhole":                                  # swallowed whole, then back after a while
+        if "blackhole" in EPISODE:                                  # swallowed whole, then back after a while
             dur = 4.0
             for j in range(1, 29):
                 v = j / 28
@@ -260,7 +169,7 @@ def _hero_css() -> str:
         bst[-1] = (bst[-1][0], t + 1.1)
         at(t + 2.2, LP - 3, PY, FS, FS, ease="ease-out")
         t += 2.2
-        if EPISODE == "mirror":                                      # the end: the dark lifts, back up he goes
+        if "mirror" in EPISODE:                                      # the end: the dark lifts, back up he goes
             FALL["light"] = t + .4
             at(t + 3.4, LP - 3, PY, FS, FS)
             t += 3.4
@@ -334,22 +243,24 @@ def _hero_css() -> str:
     t_go, t_gone = t_in + .7, t_in + .7 + ABDUCT_T
     at(t_gone + 1.5, hx, hy + 12, .22, .22, op=0)
 
-    # ---- 2. back on the heading, just hanging around: hops, pauses, the odd wave or look through the telescope
+    # ---- 2. back on the heading, just hanging around: his big episodes first, then hops, pauses and the odd wave
     rnd = random.Random(7)
     xs = sorted(SPOT)
-    x = 264
-    t = drop(t_gone + 10, x)                # the sky stays empty for a while after the launch
-    trips = 0
+    todo = list(EPISODE)
+    x = 15 if todo[:1] == ["rake"] else 327 # he lands right where the first episode starts
+    t = drop(t_gone + 4, x)                 # the sky stays empty for a moment after the launch
     while t < HOP_T - 4:
         r = rnd.random()
-        if not FALL and trips >= 1 and t + 100 < HOP_T - 3:
-            if x != 327:
-                t = hop(t + .2, sp(x), sp(327), h=26); x = 327
-            t, x = fall_trip(t)
-        elif ((trips == 0 and t > t_gone + 16) or (trips == 1 and r < .12 and t > t_gone + 55)) and t + 46 < HOP_T - 3:
-            if x != 443:
-                t = hop(t + .2, sp(x), sp(443), h=26); x = 443
-            t = ladder_trip(t); trips += 1
+        if todo:                                                 # the big episodes, one after the other
+            start = 15 if todo[0] == "rake" else 327
+            if x != start:                                       # a short breather, then over to where it starts
+                t = hop(hold(t, x, 2.2), sp(x), sp(start), h=26); x = start
+            if todo.pop(0) == "rake":
+                t, x = rake_trip(t, at, hop, dead, RAKE)
+                lands.append((x, t - .25))
+            else:
+                t, x = fall_trip(t)
+            assert t < HOP_T - 4, "These episodes don't fit in one loop: make HOP_T in buzz/stage.py longer"
         elif r < .45:
             i = xs.index(x)
             j = min(len(xs) - 1, max(0, i + rnd.choice([-2, -1, 1, 1, 2])))
@@ -357,9 +268,7 @@ def _hero_css() -> str:
             x = xs[j]
         elif r < .62:
             t = hop(t + .1, sp(x), sp(x), h=rnd.choice([20, 28]))         # a jump on the spot
-        elif r < .72:
-            t = telescope(t, x)
-        elif r < .8:
+        elif r < .75:
             waves.append((t + .15, t + 1.9)); t = hold(t, x, 2.1)
         else:
             t = hold(t, x, rnd.uniform(1.2, 2.8))                           # idle
@@ -376,19 +285,11 @@ def _hero_css() -> str:
         fr.append("100%{opacity:0}")
         return f"@keyframes {name}{{" + "".join(fr) + "}"
     still, prev = [], 0
-    for a_, b_ in sorted(waves + hangs + sits + backs + backl + backr + lies + bst + bgn):
+    for a_, b_ in sorted(waves + dead + bst + bgn):
         still.append((prev, a_ - .01))
         prev = b_ + .01
     still.append((prev, HOP_T))
-    poses = (show("p0", still) + show("p1", waves) + show("p2", sits) + show("p3", backs) + show("p4", backl)
-             + show("p5", backr) + show("p6", lies) + show("p7", bst) + show("p8", bgn))
-    # on the moon he goes dark, a silhouette like the DreamWorks kid
-    sil = ["0%{filter:none}"]
-    for a_, b_ in sil_ev:
-        sil += [f"{pc(a_)}{{filter:none}}", f"{pc(a_ + .9)}{{filter:brightness(.32) saturate(0)}}",
-                f"{pc(b_ - .4)}{{filter:brightness(.32) saturate(0)}}", f"{pc(b_ + .2)}{{filter:none}}"]
-    sil.append("100%{filter:none}")
-    poses += "@keyframes sil{" + "".join(sil) + "}"
+    poses = show("p0", still) + show("p1", waves) + show("p2", dead) + show("p7", bst) + show("p8", bgn)
 
     # the telescope: out of his backpack in a spinning arc, lands on its tripod beside him, back in later
     ts_k = ["0%{opacity:0;transform:translate(0,0) rotate(0) scale(.3)}"]
@@ -463,39 +364,6 @@ def _hero_css() -> str:
                  f"animation:shoot {HOP_T}s linear infinite}}"
                  ".hero .shoot::after{content:'';position:absolute;right:-3px;top:-3px;width:9px;height:9px;border-radius:50%;"
                  "background:#E9FFF7;box-shadow:0 0 10px #2FD9A8,0 0 20px rgba(47,217,168,.8)}")
-
-    def spans(name, ev, on=.01, off=.01, extra=""):
-        fr = ["0%{opacity:0" + extra + "}"]
-        for a_, b_ in ev:
-            fr.append(f"{pc(a_ - .01)}{{opacity:0}}{pc(a_ + on)}{{opacity:1}}{pc(b_)}{{opacity:1}}{pc(b_ + off)}{{opacity:0}}")
-        fr.append("100%{opacity:0}")
-        return f"@keyframes {name}{{" + "".join(fr) + "}"
-    lad_k = ["0%{clip-path:inset(0 0 100% 0)}"]
-    for a_, b_ in lad_ev:
-        lad_k += [f"{pc(a_)}{{clip-path:inset(0 0 100% 0)}}", f"{pc(a_ + 1.4)}{{clip-path:inset(0 0 0 0)}}",
-                  f"{pc(b_)}{{clip-path:inset(0 0 0 0)}}", f"{pc(b_ + .8)}{{clip-path:inset(0 0 100% 0)}}"]
-    lad_k.append("100%{clip-path:inset(0 0 100% 0)}")
-    rope_k = ["0%{clip-path:inset(0 0 100% 0)}"]
-    for a_, b_ in rope_ev:
-        rope_k += [f"{pc(a_)}{{clip-path:inset(0 0 100% 0)}}", f"{pc(a_ + 1.2)}{{clip-path:inset(0 0 0 0)}}",
-                   f"{pc(b_)}{{clip-path:inset(0 0 0 0)}}", f"{pc(b_ + .6)}{{clip-path:inset(0 0 100% 0)}}"]
-    for tl in moon_land:
-        rope_k += [f"{pc(tl - .01)}{{transform:translateY(0)}}", f"{pc(tl + .12)}{{transform:translateY(6px)}}",
-                   f"{pc(tl + .4)}{{transform:translateY(-2px)}}", f"{pc(tl + .6)}{{transform:translateY(0)}}"]
-    rope_k.append("100%{clip-path:inset(0 0 100% 0)}")
-    trip_css = ("@keyframes lad{" + "".join(lad_k) + "}@keyframes rope{" + "".join(rope_k) + "}"
-                + spans("fish", fish_ev, on=.8, off=.4)
-                + spans("zzz", [(a_ + 1.0, b_ - .4) for a_, b_ in lies], on=.6, off=.5)
-                + f".hero .zzz{{animation:zzz {HOP_T}s linear infinite}}"
-                + ".hero .zzz b{position:absolute;left:0;top:0;font-weight:800;color:#16203B;opacity:0;"
-                  "animation:zfloat 3.6s ease-out infinite}"
-                + ".hero .zzz b:nth-child(2){animation-delay:1.2s}.hero .zzz b:nth-child(3){animation-delay:2.4s}"
-                + "@keyframes zfloat{0%{opacity:0;transform:translate(0,0) scale(.6) rotate(-8deg)}"
-                  "15%{opacity:.9}70%{opacity:.75}100%{opacity:0;transform:translate(26px,-46px) scale(1.25) rotate(10deg)}}"
-                + f".hero .lad{{animation:lad {HOP_T}s linear infinite}}.hero .rope{{animation:rope {HOP_T}s linear infinite}}"
-                + f".hero .fish{{animation:fish {HOP_T}s linear infinite}}"
-                + ".hero .fish .bob{animation:bob 2.4s ease-in-out infinite}"
-                + "@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}")
 
     letter = ""
     for xi, (ci, _) in SPOT.items():
@@ -624,15 +492,11 @@ def _hero_css() -> str:
     return (".hero h1{position:relative}"
             ".hero .ch{display:inline-block;transform-origin:50% 88%}"
             f".hero .hb{{position:absolute;left:0;top:0;width:{BW}px;height:{BW}px;z-index:5;pointer-events:none;"
-            f"transform-origin:50% 91.7%;animation:hb {HOP_T}s linear infinite,sil {HOP_T}s linear infinite}}"
+            f"transform-origin:50% 91.7%;animation:hb {HOP_T}s linear infinite}}"
             f".hero .hb img{{position:absolute;inset:0;width:{BW}px;height:{BW}px;image-rendering:pixelated}}"
             f".hero .hb .p0{{animation:p0 {HOP_T}s linear infinite}}"
             f".hero .hb .p1{{animation:p1 {HOP_T}s linear infinite}}"
             f".hero .hb .p2{{animation:p2 {HOP_T}s linear infinite}}"
-            f".hero .hb .p3{{animation:p3 {HOP_T}s linear infinite}}"
-            f".hero .hb .p4{{animation:p4 {HOP_T}s linear infinite}}"
-            f".hero .hb .p5{{animation:p5 {HOP_T}s linear infinite}}"
-            f".hero .hb .p6{{animation:p6 {HOP_T}s linear infinite}}"
             f".hero .hb .p7{{animation:p7 {HOP_T}s linear infinite}}"
             f".hero .hb .p8{{animation:p8 {HOP_T}s linear infinite}}"
             ".hero .blk{position:absolute;background-size:100% 100%;image-rendering:pixelated;z-index:4;"
@@ -642,8 +506,8 @@ def _hero_css() -> str:
             f".hero .hr img{{position:absolute;inset:0;width:{RK_S}px;height:{RK_S}px;image-rendering:pixelated}}"
             f".hero .hr .fire{{opacity:0;animation:fire {HOP_T}s linear infinite}}"
             f".hero .tp{{position:absolute;width:6px;height:3px;background:{MINT};opacity:0;z-index:2;pointer-events:none}}"
-            + buddy + poses + letter + rocket + stairs_anim + scope_css + trip_css + "".join(puffs) + STARS_CSS
-            + _fall_css(FALL, pc) + _duel_css(FALL, pc))
+            + buddy + poses + letter + rocket + stairs_anim + scope_css + "".join(puffs) + STARS_CSS
+            + _fall_css(FALL, pc) + _duel_css(FALL, pc) + _rake_css(RAKE, pc))
 
 
 SX0, SY0, SW, SH = 450, -70, 170, 130   # the stairs drawing's box, in heading coordinates
@@ -769,63 +633,6 @@ def _blocks():
 
 
 BLOCKS = None
-
-
-def zzz_html() -> str:
-    """Little z's drifting up off his helmet while he naps on the moon."""
-    sx, sy = SEAT
-    px_ = 3 * .56
-    hx_, hy_ = sx + 3 * px_ - 8 * px_, sy + 7 * px_ - 14 * px_      # his helmet, lying down
-    return (f'<i class="zzz" style="position:absolute;left:{hx_:.0f}px;top:{hy_:.0f}px;z-index:7;pointer-events:none;'
-            f'opacity:0;width:1px;height:1px"><b style="font-size:11px">z</b><b style="font-size:14px">z</b>'
-            f'<b style="font-size:18px">Z</b></i>')
-
-
-def fish_html() -> str:
-    """His fishing rod, DreamWorks-style: up and over the back of the moon, the line hanging down outside it."""
-    import math
-    sx, sy = SEAT
-    px_ = 3 * .56
-    ax, ay = sx + 7 * px_, sy + 5 * px_
-    hx_, hy_ = ax + 1.5 * px_, ay - 10 * px_           # his forward mitten
-    tx, ty = TIP[0] + 26, hy_ - 34                      # rod tip, out past the lower horn
-    ln = math.hypot(tx - hx_, ty - hy_)
-    ang = math.degrees(math.atan2(ty - hy_, tx - hx_))
-    drop = sy + 70 - ty
-    return (f'<i class="fish" style="position:absolute;left:0;top:0;z-index:6;pointer-events:none;opacity:0">'
-            f'<i style="position:absolute;left:{hx_}px;top:{hy_}px;width:{ln:.0f}px;height:1.4px;background:rgba(22,32,59,.85);'
-            f'transform:rotate({ang:.1f}deg);transform-origin:0 50%;border-radius:2px"></i>'
-            f'<i style="position:absolute;left:{tx}px;top:{ty}px;width:1px;height:{drop}px;background:rgba(22,32,59,.55)"></i>'
-            f'<b class="bob" style="position:absolute;left:{tx - 6}px;top:{ty + drop - 8}px;font-size:13px;color:#2FD9A8;'
-            f'text-shadow:0 0 3px rgba(47,217,168,.6);font-weight:400">✦</b></i>')
-
-
-def ladder_html() -> str:
-    """A long wooden ladder (smooth, not pixel art), a real-looking brown string, and the pixel moon on it."""
-    h = LAD_Y1 - LAD_Y0 + 10
-    rungs = "".join(f"<line x1='4' y1='{y}' x2='20' y2='{y}'/>" for y in range(12, h - 4, 15))
-    lad = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 {h}' width='24' height='{h}'>"
-           f"<g stroke='#16203B' stroke-width='2.2' stroke-linecap='round'>{rungs}</g>"
-           f"<g stroke='#16203B' stroke-width='2.8' stroke-linecap='round'><line x1='4' y1='2' x2='4' y2='{h - 2}'/>"
-           f"<line x1='20' y1='2' x2='20' y2='{h - 2}'/></g>"
-           f"</svg>")
-    sl = HORN_Y - LAD_Y1 + 6
-    string = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 {sl}' width='12' height='{sl}'>"
-              f"<path d='M6 0 C4.6 {sl * .3:.0f} 7.4 {sl * .6:.0f} 6 {sl}' stroke='#8A5A30' stroke-width='1.6' "
-              f"fill='none' stroke-linecap='round'/>"
-              f"<path d='M6 0 C4.6 {sl * .3:.0f} 7.4 {sl * .6:.0f} 6 {sl}' stroke='#C08A55' stroke-width='.6' "
-              f"stroke-dasharray='1.5 2.5' fill='none'/></svg>")
-    sx, sy = SEAT
-    u = lambda svg: "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")  # noqa: E731
-    return (f'<i class="lad" style="position:absolute;left:{LAD_X - 12}px;top:{LAD_Y0 - 4}px;width:24px;height:{h}px;'
-            f'background:url(&quot;{u(lad)}&quot;) no-repeat 0 0/100% 100%;z-index:4;pointer-events:none;'
-            f'clip-path:inset(0 0 100% 0)"></i>'
-            f'<div class="rope" style="position:absolute;left:{MOON_L}px;top:{LAD_Y1 - 2}px;width:{MOON_S}px;'
-            f'z-index:3;pointer-events:none;clip-path:inset(0 0 100% 0)">'
-            f'<img src="{u(string)}" alt="" style="display:block;width:12px;height:{sl}px;margin-left:{LAD_X - MOON_L - 6}px">'
-            f'<img src="{sprite_uri("moon")}" alt="" style="display:block;width:{MOON_S}px;height:{MOON_S}px;'
-            f'margin-top:-4px;image-rendering:pixelated"></div>'
-            + fish_html() + zzz_html())
 
 
 def stairs_html() -> str:
